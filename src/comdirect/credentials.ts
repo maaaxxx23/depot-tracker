@@ -37,14 +37,16 @@ export async function loadSetup(): Promise<Setup | null> {
 
 /** Speichert die Zugangsdaten; eine leere PIN lässt die gespeicherte unverändert. */
 export async function saveCredentials(setup: Setup, pin: string): Promise<void> {
-  await SecureStore.setItemAsync(KEYS.clientId, setup.clientId.trim(), BASE);
-  await SecureStore.setItemAsync(KEYS.clientSecret, setup.clientSecret.trim(), BASE);
-  await SecureStore.setItemAsync(KEYS.username, setup.username.trim(), BASE);
+  // Die PIN zuerst: Nur ihr Eintrag kann scheitern (z. B. wenn Face ID nicht erlaubt wurde).
+  // So bleibt dann gar nichts gespeichert, statt eines halben Zugangs ohne PIN.
   if (pin) {
     // Alten Eintrag zuerst entfernen, falls er mit anderen Schutz-Optionen angelegt wurde
     await SecureStore.deleteItemAsync(KEYS.pin, PIN_OPTIONS).catch(() => {});
     await SecureStore.setItemAsync(KEYS.pin, pin, PIN_OPTIONS);
   }
+  await SecureStore.setItemAsync(KEYS.clientId, setup.clientId.trim(), BASE);
+  await SecureStore.setItemAsync(KEYS.clientSecret, setup.clientSecret.trim(), BASE);
+  await SecureStore.setItemAsync(KEYS.username, setup.username.trim(), BASE);
 }
 
 /** Fragt Face ID ab und liefert die PIN; null, wenn keine gespeichert ist oder abgebrochen wurde. */

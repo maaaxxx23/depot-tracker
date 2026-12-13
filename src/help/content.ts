@@ -40,7 +40,8 @@ export const GUIDE: GuideSection[] = [
       '2. Tippe in der App ganz unten auf „comdirect verbinden“ bzw. „Zugang verwalten“.',
       '3. Gib Client ID, Client Secret, deine 8-stellige Zugangsnummer und deine Online-Banking-PIN bzw. dein Passwort ein und tippe auf „Speichern“.',
       '4. Bestätige die Anmeldung in der photoTAN-App. Danach lädt die App Positionen und Umsätze.',
-      'Alles wird nur im Schlüsselbund dieses iPhones gespeichert.',
+      'Alles wird nur im Schlüsselbund dieses iPhones gespeichert. „Gespeichert“ heißt dabei nur abgelegt – ob die Daten stimmen, prüft erst das Aktualisieren (↻ oben): Klappt die Anmeldung, passt alles; sonst sagt dir die App, was falsch ist (z. B. „Zugangsnummer oder PIN ist falsch“).',
+      'Falls iOS beim Eintippen anbietet, das Passwort zu sichern: Das wäre Apples iCloud-Schlüsselbund und hat mit der App nichts zu tun. Du kannst dort ruhig „Nein“ wählen – die App speichert deine Daten trotzdem, in ihrem eigenen Schlüsselbund-Bereich auf diesem iPhone.',
     ],
   },
   {

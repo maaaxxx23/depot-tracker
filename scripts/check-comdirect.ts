@@ -437,6 +437,23 @@ async function main() {
     check('Älterer Kurs ersetzt den Abruf nicht', old.asOf === '2026-11-09' && old.source.kind === 'comdirect' && !old.source.pricedAt && analyzePeriod(old, null).endValue === 920);
   }
 
+  // --- Abgelehnte Anmeldung: comdirects englische Kurztexte werden übersetzt ---
+  {
+    const reject = (body: unknown) => {
+      const fetchImpl = async (url: string) =>
+        url.endsWith('/oauth/token')
+          ? new Response(JSON.stringify(body), { status: 401, headers: { 'Content-Type': 'application/json' } })
+          : new Response('{}', { status: 404 });
+      return new ComdirectLogin(new ComdirectApi(fetchImpl, 'abcdef0123456789abcdef0123456789'), credentials).start().then(
+        () => 'kein Fehler',
+        (e) => (e instanceof Error ? e.message : String(e)),
+      );
+    };
+    check('Anmeldung: „Bad credentials“ wird übersetzt', (await reject({ error: 'invalid_grant', error_description: 'Bad credentials' })).includes('Zugangsnummer oder PIN ist falsch'));
+    check('Anmeldung: falsche Client-Daten erkannt', (await reject({ error: 'invalid_client', error_description: 'Bad client credentials' })).includes('Client ID oder Client Secret'));
+    check('Anmeldung: unbekannte Meldung bleibt erhalten', (await reject({ error_description: 'Server busy' })).includes('Server busy'));
+  }
+
   // --- Top-Bewegungen: Tagesbewegung der größten Firmen (Yahoo nachgebaut) ---
   {
     const unix = (iso: string) => Date.parse(iso) / 1000;

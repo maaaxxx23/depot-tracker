@@ -19,6 +19,8 @@ type TextInputHandle = React.ComponentRef<typeof TextInput>;
 interface Props {
   visible: boolean;
   setup: Setup | null;
+  /** Mindestens ein Abruf hat schon geklappt; vorher gilt der Zugang als „noch nicht geprüft“ */
+  connected: boolean;
   /** Tour-Finale: zum Schutz-Bereich scrollen und ihn mit Face-ID-Tipp hervorheben */
   highlightSchutz?: boolean;
   /** Beendet die Hervorhebung: Sperre wurde eingeschaltet oder „Später“ gewählt */
@@ -47,7 +49,7 @@ function KeyboardBar({ label, onPress }: { label: string; onPress: () => void })
 }
 
 /** Einrichtung des comdirect-Zugangs; alles landet im iOS-Schlüsselbund. */
-export function ConnectSheet({ visible, setup, highlightSchutz, onSchutzHighlightDone, onClose, onSaved, onDisconnected, onRestored, reviewEnabled, onReviewEnabledChange }: Props) {
+export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSchutzHighlightDone, onClose, onSaved, onDisconnected, onRestored, reviewEnabled, onReviewEnabledChange }: Props) {
   const { theme, styles } = useStyles();
   // Tour-Finale: nach dem Öffnen zum Schutz-Bereich scrollen
   const sheetScroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -292,6 +294,12 @@ export function ConnectSheet({ visible, setup, highlightSchutz, onSchutzHighligh
             Gespeichert für die Zugangsnummer ••••{setup.username.slice(-4)} – nur im Schlüsselbund dieses iPhones, die PIN
             mit Face ID geschützt. Die App liest nur.
           </Text>
+          {!connected && (
+            <Text style={[styles.small, { color: theme.warn }]}>
+              Noch nicht geprüft: Ob die Daten stimmen, zeigt erst das Aktualisieren (↻ oben). Kommt dort „Zugangsnummer oder
+              PIN ist falsch“, gib sie hier neu ein.
+            </Text>
+          )}
           <Pressable onPress={startEditing} style={({ pressed }) => [secondary, { opacity: pressed ? 0.6 : 1 }]}>
             <Text style={secondaryText}>Zugangsdaten ändern</Text>
           </Pressable>
@@ -333,7 +341,10 @@ export function ConnectSheet({ visible, setup, highlightSchutz, onSchutzHighligh
               autoCapitalize="none"
               autoCorrect={false}
               secureTextEntry
-              textContentType="password"
+              // „oneTimeCode“ statt „password“: unterdrückt iOS’ eigenen „Passwort sichern?“-Dialog
+              // (iCloud-Schlüsselbund), der nach dem Speichern erschien und mit unserem Text
+              // „im Schlüsselbund gespeichert“ verwechselt werden konnte
+              textContentType="oneTimeCode"
               inputAccessoryViewID={ACCESSORY_DONE}
             />,
           )}

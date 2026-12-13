@@ -211,6 +211,17 @@ function resolveLink(href: string): string {
   return `${API}${href.startsWith('/') ? '' : '/'}${href}`;
 }
 
+/** Der Token-Endpunkt antwortet englisch; die bekannten Kurztexte werden übersetzt und sagen, was zu tun ist. */
+function translated(message: string): string {
+  if (/bad client credentials|invalid client/i.test(message)) {
+    return 'Client ID oder Client Secret ist falsch. Beide findest du im comdirect-Onlinebanking dort, wo du den API-Zugang freigeschaltet hast.';
+  }
+  if (/bad credentials/i.test(message)) {
+    return 'Zugangsnummer oder PIN ist falsch. Prüfe beide unter „Zugang verwalten“ → „Zugangsdaten ändern“ und speichere sie neu.';
+  }
+  return message;
+}
+
 /** Liest die deutsche Fehlermeldung aus x-http-response-info oder dem Body. */
 async function errorMessage(response: Response): Promise<string> {
   const pick = (json: any): string | undefined => {
@@ -221,11 +232,11 @@ async function errorMessage(response: Response): Promise<string> {
   try {
     const header = response.headers.get('x-http-response-info');
     const fromHeader = header ? pick(JSON.parse(header)) : undefined;
-    if (fromHeader) return fromHeader;
+    if (fromHeader) return translated(fromHeader);
   } catch {}
   try {
     const fromBody = pick(await response.json());
-    if (fromBody) return fromBody;
+    if (fromBody) return translated(fromBody);
   } catch {}
   if (response.status === 401) return 'Anmeldung abgelehnt. Bitte prüfe Zugangsnummer, PIN, Client ID und Client Secret.';
   return `comdirect hat mit Fehler ${response.status} geantwortet.`;

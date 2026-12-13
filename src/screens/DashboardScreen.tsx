@@ -689,6 +689,7 @@ export function DashboardScreen() {
       <ConnectSheet
         visible={sheet === 'connect'}
         setup={setup}
+        connected={stored !== null}
         reviewEnabled={reviewEnabled}
         onReviewEnabledChange={changeReviewEnabled}
         highlightSchutz={connectHighlight}
