@@ -156,6 +156,14 @@ async function inEur(fetchImpl: FetchLike, chart: { currency: string; points: Pr
   return chart.points.map((p) => ({ date: p.date, price: p.price * factor * pointAt(fx, p.date)! }));
 }
 
+/** Kursreihe in Euro zu einer ISIN (Suche + Wochenkurse), z. B. für die Sparplan-Schätzung; null ohne Treffer. */
+export async function fetchSeriesEur(fetchImpl: FetchLike, isin: string): Promise<PricePoint[] | null> {
+  const symbol = await findSymbol(fetchImpl, isin);
+  if (!symbol) return null;
+  const points = await inEur(fetchImpl, await fetchChart(fetchImpl, symbol));
+  return points.length ? points : null;
+}
+
 /**
  * Holt Kurshistorien für die angegebenen Positionen und den Vergleichsindex.
  * Einzelne Fehlschläge werden übersprungen; die App nutzt dann nur die comdirect-Kurse.

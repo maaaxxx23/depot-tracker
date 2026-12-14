@@ -1,8 +1,10 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, InputAccessoryView, Keyboard, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { localDate } from '../../comdirect/sync';
-import { ManualPosition, normalizeIsin, parseGermanDate, parseGermanNumber } from '../../data/manual';
-import { lookupIsin } from '../../market/yahoo';
+import { estimateSavingsCost, ManualPosition, normalizeIsin, parseGermanDate, parseGermanMonth, parseGermanNumber } from '../../data/manual';
+import { fetchSeriesEur, lookupIsin } from '../../market/yahoo';
 import { eur, quantity } from '../format';
 import { PrivateText } from '../privacy';
 import { Sheet } from '../Sheet';
@@ -39,6 +41,13 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // Kalender zum Kaufdatum (zusätzlich zur Eingabe von Hand)
+  const [showCalendar, setShowCalendar] = useState(false);
+  // Sparplan-Schätzung der Kaufsumme (Modellrechnung)
+  const [showEstimator, setShowEstimator] = useState(false);
+  const [sparSeit, setSparSeit] = useState('');
+  const [estimating, setEstimating] = useState(false);
+  const [estimateInfo, setEstimateInfo] = useState<string | null>(null);
   const nameRef = useRef<TextInputHandle>(null);
   const stueckRef = useRef<TextInputHandle>(null);
 
@@ -49,6 +58,10 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
     setSumme('');
     setDatum('');
     setEditing(null);
+    setShowCalendar(false);
+    setShowEstimator(false);
+    setSparSeit('');
+    setEstimateInfo(null);
   };
 
   useEffect(() => {
@@ -78,13 +91,68 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
     }
   };
 
-  const submit = async () => {
-    tapFeedback();
-    const cleanIsin = normalizeIsin(isin);
-    if (!cleanIsin) {
+  /** Gültige ISIN aus dem Eingabefeld; erklärt WKNs und Tippfehler. null = Eingabe passt nicht. */
+  const requireIsin = (): string | null => {
+    const clean = normalizeIsin(isin);
+    if (clean) return clean;
+    const t = isin.toUpperCase().replace(/[\s-]/g, '');
+    if (/^[A-Z0-9]{6}$/.test(t)) {
+      // Geprüft: Yahoos Suche kennt WKNs nicht – ohne ISIN gäbe es keine Kurse
+      Alert.alert(
+        'Das sieht nach einer WKN aus',
+        'Yahoo findet Kurse leider nur über die ISIN (12 Zeichen). Sie steht direkt neben der WKN – in jeder Abrechnung, im Onlinebanking und auf der Anbieter-Seite des Fonds.',
+      );
+    } else {
       Alert.alert('ISIN prüfen', 'Eine ISIN hat 12 Zeichen, z. B. IE00B4L5Y983 – so steht sie in jeder Abrechnung und im Onlinebanking. Diese hier sieht nach einem Tippfehler aus.');
+    }
+    return null;
+  };
+
+  /**
+   * Kaufsumme aus dem Sparplan schätzen: Die gleichbleibende Monatsrate, die beim echten
+   * Kursverlauf bis heute genau auf die Stückzahl führt. Füllt Kaufsumme und Kaufdatum vor.
+   */
+  const estimate = async () => {
+    tapFeedback();
+    const cleanIsin = requireIsin();
+    if (!cleanIsin) return;
+    const qty = parseGermanNumber(stueck);
+    if (qty === null) {
+      Alert.alert('Stückzahl prüfen', 'Für die Schätzung braucht die App deine heutige Stückzahl.');
       return;
     }
+    const month = parseGermanMonth(sparSeit);
+    if (!month) {
+      Alert.alert('Startmonat prüfen', 'Schreibe den Start als MM.JJJJ, z. B. 06.2021.');
+      return;
+    }
+    setEstimating(true);
+    try {
+      const points = await fetchSeriesEur(fetch, cleanIsin);
+      const est = points ? estimateSavingsCost(points, month, localDate(), qty) : null;
+      if (!est) {
+        Alert.alert(
+          'Schätzen nicht möglich',
+          'Dafür braucht es mindestens zwei Monate und Yahoo-Kurse für den ganzen Zeitraum. Prüfe ISIN und Startmonat – oder trage die Kaufsumme von Hand ein.',
+        );
+        return;
+      }
+      setSumme(est.cost.toLocaleString('de-DE', { maximumFractionDigits: 0 }));
+      setDatum(germanDay(est.start));
+      setEstimateInfo(
+        `Rechnerisch: ≈ ${eur(est.monthly)} im Monat über ${est.months} Monate, zusammen ≈ ${eur(est.cost)}. Modellrechnung mit gleichbleibender Rate – kein Kontoauszug. Du kannst beide Felder noch anpassen.`,
+      );
+    } catch {
+      Alert.alert('Gerade keine Verbindung', 'Die Schätzung braucht Kurse von Yahoo. Versuch es später noch einmal.');
+    } finally {
+      setEstimating(false);
+    }
+  };
+
+  const submit = async () => {
+    tapFeedback();
+    const cleanIsin = requireIsin();
+    if (!cleanIsin) return;
     const qty = parseGermanNumber(stueck);
     if (qty === null) {
       Alert.alert('Stückzahl prüfen', 'Gib an, wie viele Anteile du heute insgesamt hast – als Zahl größer 0, z. B. 12 oder 3,517.');
@@ -172,6 +240,8 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
     paddingVertical: 12,
     fontSize: font.button,
   } as const;
+  const secondary = { backgroundColor: theme.chip, borderRadius: radius.control, paddingVertical: 11, alignItems: 'center' as const };
+  const secondaryText = { color: theme.accent, fontSize: font.body, fontWeight: '600' as const };
   const field = (label: string, hint: string | null, node: React.ReactNode) => (
     <View style={{ gap: 6 }}>
       <Text style={[styles.label, { fontWeight: '600' }]}>{label}</Text>
@@ -228,7 +298,7 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
       </Text>
       {field(
         'ISIN',
-        'Steht in jeder Abrechnung und in deinem Onlinebanking, z. B. IE00B4L5Y983',
+        'Steht neben der WKN in jeder Abrechnung und im Onlinebanking, z. B. IE00B4L5Y983. Die WKN allein reicht nicht – die Kurssuche kennt nur ISINs.',
         <TextInput
           style={input}
           value={isin}
@@ -255,9 +325,95 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
       )}
       {field(
         'Kaufdatum (optional)',
-        'TT.MM.JJJJ; nur zusammen mit der Kaufsumme – dann reichen Chart und Rendite bis dahin zurück. Bei mehreren Käufen nimm den ersten.',
-        <TextInput style={input} value={datum} onChangeText={setDatum} keyboardType="numbers-and-punctuation" placeholder="24.06.2021" placeholderTextColor={theme.muted} inputAccessoryViewID={ACCESSORY_DONE} />,
+        'TT.MM.JJJJ eintippen oder über den Kalender wählen; nur zusammen mit der Kaufsumme – dann reichen Chart und Rendite bis dahin zurück. Bei mehreren Käufen nimm den ersten.',
+        <>
+          <View style={[styles.row, { gap: 8 }]}>
+            <TextInput
+              style={[input, { flex: 1 }]}
+              value={datum}
+              onChangeText={setDatum}
+              keyboardType="numbers-and-punctuation"
+              placeholder="24.06.2021"
+              placeholderTextColor={theme.muted}
+              inputAccessoryViewID={ACCESSORY_DONE}
+            />
+            <Pressable
+              onPress={() => {
+                tapFeedback();
+                Keyboard.dismiss();
+                setShowCalendar(!showCalendar);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={showCalendar ? 'Kalender schließen' : 'Kaufdatum im Kalender wählen'}
+              style={({ pressed }) => [{ backgroundColor: theme.card, borderRadius: radius.button, paddingHorizontal: 13, justifyContent: 'center', opacity: pressed ? 0.6 : 1 }, showCalendar && { backgroundColor: theme.accent }]}
+            >
+              <Ionicons name="calendar-outline" size={20} color={showCalendar ? theme.onAccent : theme.accent} />
+            </Pressable>
+          </View>
+          {showCalendar && (
+            <View style={{ backgroundColor: theme.card, borderRadius: radius.button, paddingHorizontal: 6 }}>
+              <DateTimePicker
+                value={(() => {
+                  const iso = parseGermanDate(datum);
+                  return iso && iso <= localDate() ? new Date(`${iso}T12:00:00`) : new Date();
+                })()}
+                mode="date"
+                display="inline"
+                maximumDate={new Date()}
+                accentColor={theme.accent}
+                onChange={(_, picked) => {
+                  if (picked) setDatum(germanDay(localDate(picked)));
+                  setShowCalendar(false);
+                }}
+              />
+            </View>
+          )}
+        </>,
       )}
+
+      {/* Sparplan-Schätzung: füllt Kaufsumme und Kaufdatum rechnerisch vor */}
+      <View style={[styles.card, { gap: 8 }]}>
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            setShowEstimator(!showEstimator);
+          }}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showEstimator }}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <View style={[styles.row, { justifyContent: 'space-between' }]}>
+            <Text style={[styles.label, { fontWeight: '600' }]}>Kaufsumme unbekannt? Aus dem Sparplan schätzen</Text>
+            <Ionicons name={showEstimator ? 'chevron-up' : 'chevron-down'} size={16} color={theme.muted} />
+          </View>
+        </Pressable>
+        {showEstimator && (
+          <>
+            <Text style={styles.small}>
+              Wenn du ungefähr gleichmäßig per Sparplan einzahlst: Gib an, seit wann. Die App rechnet aus dem Kursverlauf
+              zurück, welche gleichbleibende Monatsrate bis heute genau auf deine Stückzahl führt – eine Näherung, aber
+              besser als gar kein Einstand. ISIN und Stückzahl müssen dafür oben stehen.
+            </Text>
+            <TextInput
+              style={input}
+              value={sparSeit}
+              onChangeText={setSparSeit}
+              keyboardType="numbers-and-punctuation"
+              placeholder="Sparplan seit, z. B. 06.2021"
+              placeholderTextColor={theme.muted}
+              inputAccessoryViewID={ACCESSORY_DONE}
+            />
+            <Pressable
+              disabled={estimating || !isin.trim() || !stueck.trim() || !sparSeit.trim()}
+              onPress={estimate}
+              style={({ pressed }) => [secondary, { opacity: estimating || !isin.trim() || !stueck.trim() || !sparSeit.trim() ? 0.4 : pressed ? 0.6 : 1 }]}
+            >
+              <Text style={secondaryText}>{estimating ? 'Hole Kurse von Yahoo …' : 'Kaufsumme schätzen'}</Text>
+            </Pressable>
+          </>
+        )}
+        {estimateInfo && <Text style={[styles.small, { color: theme.accent }]}>{estimateInfo}</Text>}
+      </View>
       {field(
         'Name (optional)',
         'Leer lassen: Die App übernimmt den Namen von Yahoo',

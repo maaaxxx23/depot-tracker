@@ -4,7 +4,8 @@
 // die App über die ISIN von Yahoo. Alles hier ist rein (ohne Netzwerk und Speicher).
 
 import type { RawInstrument, RawPortfolio, RawTransaction } from '../comdirect/portfolio';
-import type { Instrument } from '../types';
+import { pointAt } from '../market/yahoo';
+import type { Instrument, PricePoint } from '../types';
 
 export interface ManualPosition {
   isin: string;
@@ -116,6 +117,59 @@ export function parseGermanDate(text: string): string | null {
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** „06.2021“ oder „6.2021“ → YYYY-MM; null bei Unlesbarem. */
+export function parseGermanMonth(text: string): string | null {
+  const m = text.trim().match(/^(\d{1,2})\.(\d{4})$/);
+  if (!m) return null;
+  const month = Number(m[1]);
+  if (month < 1 || month > 12) return null;
+  return `${m[2]}-${String(month).padStart(2, '0')}`;
+}
+
+export interface SavingsEstimate {
+  /** Geschätzte Kaufsumme insgesamt */
+  cost: number;
+  /** Rechnerische Monatsrate */
+  monthly: number;
+  months: number;
+  /** Erster Kauf (Monatsanfang), als Kaufdatum übernehmbar */
+  start: string;
+}
+
+/**
+ * Schätzt die Kaufsumme eines Sparplans: Modellrechnung mit gleichbleibender Monatsrate.
+ * Eine feste Rate kauft je Monat Rate/Kurs Anteile; die Rate, die bis heute genau auf die
+ * angegebene Stückzahl führt, ergibt die Summe. Nicht exakt, aber besser als gar kein Einstand.
+ */
+export function estimateSavingsCost(points: PricePoint[], startMonth: string, asOf: string, quantity: number): SavingsEstimate | null {
+  if (!(quantity > 0) || !points.length || !/^\d{4}-\d{2}$/.test(startMonth)) return null;
+  const dates: string[] = [];
+  let year = Number(startMonth.slice(0, 4));
+  let month = Number(startMonth.slice(5, 7));
+  while (dates.length <= 1200) {
+    const date = `${year}-${String(month).padStart(2, '0')}-01`;
+    if (date > asOf) break;
+    dates.push(date);
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  // Unter zwei Monaten ist es kein Sparplan; über 100 Jahren ein Tippfehler
+  if (dates.length < 2 || dates.length > 1200) return null;
+  // Kurse müssen den Zeitraum abdecken, sonst würde stillschweigend der älteste Kurs gelten
+  if (points[0].date > dates[0]) return null;
+  let sum = 0;
+  for (const date of dates) {
+    const price = pointAt(points, date);
+    if (!price || !(price > 0)) return null;
+    sum += 1 / price;
+  }
+  const monthly = quantity / sum;
+  return { cost: monthly * dates.length, monthly, months: dates.length, start: dates[0] };
 }
 
 /** Prüfziffer nach ISO 6166: Buchstaben in Zahlen übersetzen, dann Luhn von rechts. */

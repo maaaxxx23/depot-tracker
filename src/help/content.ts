@@ -50,8 +50,9 @@ export const GUIDE: GuideSection[] = [
     title: 'Depot ohne comdirect',
     body: [
       'Du bist bei einer anderen Bank? Dann erfasst du dein Depot einmal von Hand: unten auf „comdirect verbinden“ tippen und dort „Depot von Hand erfassen“ wählen.',
-      'Je Position reichen die ISIN (steht in jeder Abrechnung und in deinem Onlinebanking) und die Stückzahl. Die Kurse holt die App dann über die ISIN von Yahoo – beim Öffnen und alle 15 Minuten neu, der ↻-Pfeil oben erzwingt einen frischen Abruf.',
-      'Mit der Kaufsumme (Einstand inklusive Gebühren) zeigt die App zusätzlich „seit Kauf“, mit dem Kaufdatum reichen Chart und Rendite bis zum Kauf zurück. Beides ist freiwillig und lässt sich jederzeit nachtragen.',
+      'Je Position reichen die ISIN und die Stückzahl. Die ISIN steht in jeder Abrechnung und im Onlinebanking direkt neben der WKN – die WKN allein reicht nicht, weil die Kurssuche bei Yahoo nur ISINs kennt. Die Kurse holt die App beim Öffnen und alle 15 Minuten neu, der ↻-Pfeil oben erzwingt einen frischen Abruf.',
+      'Mit der Kaufsumme (Einstand inklusive Gebühren) zeigt die App zusätzlich „seit Kauf“, mit dem Kaufdatum (eintippen oder im Kalender wählen) reichen Chart und Rendite bis zum Kauf zurück. Beides ist freiwillig und lässt sich jederzeit nachtragen.',
+      'Kaufsumme vergessen? Wenn du per Sparplan einzahlst, kann die App sie schätzen: Du gibst an, seit wann – sie rechnet aus dem Kursverlauf zurück, welche gleichbleibende Monatsrate bis heute genau auf deine Stückzahl führt, und füllt Kaufsumme und Kaufdatum vor. Rechnerisch eine Näherung (echte Raten schwanken, Käufe liegen nicht immer am Monatsanfang), aber meist deutlich besser, als den Einstand ganz wegzulassen.',
       'Nach einem Kauf oder Verkauf änderst du einfach die Stückzahl der Position – einen automatischen Abgleich mit der Bank gibt es hier nicht. Ausschüttungen und exakte Gebühren kennt die App in diesem Modus ebenfalls nicht; die Rendite rechnet deshalb nur mit Kursen und deinen Angaben.',
       'Alles andere funktioniert wie mit comdirect: Chart, Vergleichsindex, „Was steckt drin“ mit deinen ETF-Listen, Ziel und Sicherung. Deine Eingaben bleiben auf dem iPhone; Yahoo sieht nur die ISINs, nie Stückzahlen oder Beträge.',
     ],

@@ -9,7 +9,7 @@ import { REVIEW_DAYS, reviewLastMonth, reviewToShow } from '../src/finance/month
 import { averageAnnualReturn, corridorMonths, detectSavings, monthsToGoal, projectGoal, projectSeries } from '../src/finance/savings';
 import { computeMovers } from '../src/finance/movers';
 import { capitalToConsume, capitalToPreserve, monthlyFromCapital, roundCapital } from '../src/finance/withdrawal';
-import { normalizeIsin, parseGermanDate, parseGermanNumber } from '../src/data/manual';
+import { estimateSavingsCost, normalizeIsin, parseGermanDate, parseGermanMonth, parseGermanNumber } from '../src/data/manual';
 import { buildInsights, concentration, drawdownOfCurrentHoldings, nextMilestone, savingsStreak } from '../src/finance/insights';
 import { PortfolioData, Transaction } from '../src/types';
 
@@ -421,6 +421,21 @@ check(
   check('Eingabe: ISIN wird bereinigt', normalizeIsin(' ie00b4l5y983 ') === 'IE00B4L5Y983' ? 1 : 0, 1);
   check('Eingabe: Apple-ISIN gültig', normalizeIsin('US0378331005') === 'US0378331005' ? 1 : 0, 1);
   check('Eingabe: Tippfehler fällt an der Prüfziffer auf', normalizeIsin('US0378331004') === null && normalizeIsin('US037833100') === null ? 1 : 0, 1);
+  check('Eingabe: Monat mit und ohne führende Null', parseGermanMonth('06.2021') === '2021-06' && parseGermanMonth('6.2021') === '2021-06' ? 1 : 0, 1);
+  check('Eingabe: unmöglicher Monat → null', parseGermanMonth('13.2021') === null && parseGermanMonth('062021') === null ? 1 : 0, 1);
+
+  // Sparplan-Schätzung: gleichbleibende Rate, die beim Kursverlauf genau auf die Stückzahl führt
+  const flat = [{ date: '2020-01-01', price: 100 }];
+  const year = estimateSavingsCost(flat, '2021-01', '2021-12-31', 12)!;
+  check('Sparplan: konstanter Kurs → Rate = Kurs', year.monthly, 100, 1e-9);
+  check('Sparplan: 12 Monate → Summe 1200', year.cost, 1200, 1e-9);
+  check('Sparplan: Start = Monatsanfang', year.start === '2021-01-01' && year.months === 12 ? 1 : 0, 1);
+  // Kurs verdoppelt sich: 1/50 + 1/100 Anteile je Euro Rate → Rate 100 kauft 3 Stück
+  const doubled = estimateSavingsCost([{ date: '2021-01-01', price: 50 }, { date: '2021-02-01', price: 100 }], '2021-01', '2021-02-15', 3)!;
+  check('Sparplan: steigender Kurs richtig gewichtet', doubled.monthly, 100, 1e-9);
+  check('Sparplan: Summe = Rate × Monate', doubled.cost, 200, 1e-9);
+  check('Sparplan: Kurse müssen den Start abdecken', estimateSavingsCost([{ date: '2021-06-01', price: 100 }], '2021-01', '2021-12-31', 12) === null ? 1 : 0, 1);
+  check('Sparplan: unter zwei Monaten keine Schätzung', estimateSavingsCost(flat, '2021-12', '2021-12-31', 1) === null ? 1 : 0, 1);
 }
 
 console.log('  Hinweise Demo:');

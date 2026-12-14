@@ -17,7 +17,7 @@ import type { YearsOverview } from '../src/finance/years';
 import type { PortfolioData } from '../src/types';
 import { ManualPosition, manualPositionsOf, manualRaw } from '../src/data/manual';
 import { loadMovers, MAX_MOVERS, moversStale } from '../src/market/movers';
-import { BENCHMARK, BENCHMARKS, fetchChart, findSymbol, loadMarketData, loadQuotes, lookupIsin, needsRefresh, quotesStale } from '../src/market/yahoo';
+import { BENCHMARK, BENCHMARKS, fetchChart, fetchSeriesEur, findSymbol, loadMarketData, loadQuotes, lookupIsin, needsRefresh, quotesStale } from '../src/market/yahoo';
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = '') {
@@ -980,6 +980,9 @@ async function main() {
     check('Hand-Depot: ISIN-Nachschlag liefert Name und Art', etf?.name === 'Mein Welt-ETF' && etf?.kind === 'ETF');
     check('Hand-Depot: Aktie erkannt', (await lookupIsin(yahoo, 'AKTIE1'))?.kind === 'Aktie');
     check('Hand-Depot: unbekannte ISIN → null', (await lookupIsin(yahoo, 'NONE1')) === null);
+    const series = await fetchSeriesEur(yahoo, 'MANUAL1');
+    check('Hand-Depot: Kursreihe für die Sparplan-Schätzung', series?.length === 2 && series[1].price === 60);
+    check('Hand-Depot: Kursreihe ohne Treffer → null', (await fetchSeriesEur(yahoo, 'NONE1')) === null);
   }
 
   process.exit(failed ? 1 : 0);
