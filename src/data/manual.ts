@@ -119,6 +119,21 @@ export function parseGermanDate(text: string): string | null {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/** Setzt beim Tippen die Punkte ins Datum: „24062021“ → „24.06.2021“ (auch Zwischenstände). */
+export function maskGermanDate(text: string): string {
+  const d = text.replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}.${d.slice(2)}`;
+  return `${d.slice(0, 2)}.${d.slice(2, 4)}.${d.slice(4)}`;
+}
+
+/** Setzt beim Tippen den Punkt in den Monat: „062021“ → „06.2021“. */
+export function maskGermanMonth(text: string): string {
+  const d = text.replace(/\D/g, '').slice(0, 6);
+  if (d.length <= 2) return d;
+  return `${d.slice(0, 2)}.${d.slice(2)}`;
+}
+
 /** „06.2021“ oder „6.2021“ → YYYY-MM; null bei Unlesbarem. */
 export function parseGermanMonth(text: string): string | null {
   const m = text.trim().match(/^(\d{1,2})\.(\d{4})$/);

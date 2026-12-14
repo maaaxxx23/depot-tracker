@@ -3,8 +3,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, InputAccessoryView, Keyboard, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { localDate } from '../../comdirect/sync';
-import { estimateSavingsCost, ManualPosition, normalizeIsin, parseGermanDate, parseGermanMonth, parseGermanNumber } from '../../data/manual';
+import { estimateSavingsCost, ManualPosition, maskGermanDate, maskGermanMonth, normalizeIsin, parseGermanDate, parseGermanMonth, parseGermanNumber } from '../../data/manual';
 import { fetchSeriesEur, lookupIsin } from '../../market/yahoo';
+import { useEffectiveScheme } from '../appearance';
 import { eur, quantity } from '../format';
 import { PrivateText } from '../privacy';
 import { Sheet } from '../Sheet';
@@ -32,6 +33,8 @@ const germanDay = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso
  */
 export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
   const { theme, styles } = useStyles();
+  // Der iOS-Kalender folgt sonst dem System: In der App fest hell/dunkel gewählt, wäre er unlesbar
+  const scheme = useEffectiveScheme();
   const [isin, setIsin] = useState('');
   const [name, setName] = useState('');
   const [stueck, setStueck] = useState('');
@@ -325,14 +328,14 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
       )}
       {field(
         'Kaufdatum (optional)',
-        'TT.MM.JJJJ eintippen oder über den Kalender wählen; nur zusammen mit der Kaufsumme – dann reichen Chart und Rendite bis dahin zurück. Bei mehreren Käufen nimm den ersten.',
+        'Einfach Ziffern tippen – die Punkte setzt die App – oder über den Kalender wählen. Nur zusammen mit der Kaufsumme; dann reichen Chart und Rendite bis dahin zurück. Bei mehreren Käufen nimm den ersten.',
         <>
           <View style={[styles.row, { gap: 8 }]}>
             <TextInput
               style={[input, { flex: 1 }]}
               value={datum}
-              onChangeText={setDatum}
-              keyboardType="numbers-and-punctuation"
+              onChangeText={(v) => setDatum(maskGermanDate(v))}
+              keyboardType="number-pad"
               placeholder="24.06.2021"
               placeholderTextColor={theme.muted}
               inputAccessoryViewID={ACCESSORY_DONE}
@@ -361,9 +364,11 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
                 display="inline"
                 maximumDate={new Date()}
                 accentColor={theme.accent}
+                themeVariant={scheme}
+                // Offen lassen: Beim Stöbern durch Monat und Jahr soll nichts zuklappen,
+                // geschlossen wird über den Kalender-Knopf daneben
                 onChange={(_, picked) => {
                   if (picked) setDatum(germanDay(localDate(picked)));
-                  setShowCalendar(false);
                 }}
               />
             </View>
@@ -397,8 +402,8 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
             <TextInput
               style={input}
               value={sparSeit}
-              onChangeText={setSparSeit}
-              keyboardType="numbers-and-punctuation"
+              onChangeText={(v) => setSparSeit(maskGermanMonth(v))}
+              keyboardType="number-pad"
               placeholder="Sparplan seit, z. B. 06.2021"
               placeholderTextColor={theme.muted}
               inputAccessoryViewID={ACCESSORY_DONE}

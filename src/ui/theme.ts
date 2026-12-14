@@ -4,7 +4,8 @@ const light = {
   background: '#F2F2F7',
   card: '#FFFFFF',
   text: '#111114',
-  muted: '#6B6B76',
+  // Dunkel genug, dass sich Hinweistexte auch auf weißen Karten klar abheben (Tester-Feedback)
+  muted: '#54545E',
   border: '#E3E3E8',
   // Warmes Gold als Akzent, an comdirect angelehnt; Schrift auf Gold nutzt onAccent
   accent: '#B98200',

@@ -9,7 +9,7 @@ import { REVIEW_DAYS, reviewLastMonth, reviewToShow } from '../src/finance/month
 import { averageAnnualReturn, corridorMonths, detectSavings, monthsToGoal, projectGoal, projectSeries } from '../src/finance/savings';
 import { computeMovers } from '../src/finance/movers';
 import { capitalToConsume, capitalToPreserve, monthlyFromCapital, roundCapital } from '../src/finance/withdrawal';
-import { estimateSavingsCost, normalizeIsin, parseGermanDate, parseGermanMonth, parseGermanNumber } from '../src/data/manual';
+import { estimateSavingsCost, maskGermanDate, maskGermanMonth, normalizeIsin, parseGermanDate, parseGermanMonth, parseGermanNumber } from '../src/data/manual';
 import { buildInsights, concentration, drawdownOfCurrentHoldings, nextMilestone, savingsStreak } from '../src/finance/insights';
 import { PortfolioData, Transaction } from '../src/types';
 
@@ -421,6 +421,9 @@ check(
   check('Eingabe: ISIN wird bereinigt', normalizeIsin(' ie00b4l5y983 ') === 'IE00B4L5Y983' ? 1 : 0, 1);
   check('Eingabe: Apple-ISIN gültig', normalizeIsin('US0378331005') === 'US0378331005' ? 1 : 0, 1);
   check('Eingabe: Tippfehler fällt an der Prüfziffer auf', normalizeIsin('US0378331004') === null && normalizeIsin('US037833100') === null ? 1 : 0, 1);
+  check('Eingabe: Datum-Punkte kommen von selbst', maskGermanDate('24062021') === '24.06.2021' && maskGermanDate('2406') === '24.06' && maskGermanDate('24') === '24' ? 1 : 0, 1);
+  check('Eingabe: Löschen bleibt möglich (kein Punkt-Nachschieben)', maskGermanDate('24.06') === '24.06' && maskGermanDate('24.0') === '24.0' && maskGermanDate('24.') === '24' ? 1 : 0, 1);
+  check('Eingabe: Monats-Punkt kommt von selbst', maskGermanMonth('062021') === '06.2021' && maskGermanMonth('06') === '06' ? 1 : 0, 1);
   check('Eingabe: Monat mit und ohne führende Null', parseGermanMonth('06.2021') === '2021-06' && parseGermanMonth('6.2021') === '2021-06' ? 1 : 0, 1);
   check('Eingabe: unmöglicher Monat → null', parseGermanMonth('13.2021') === null && parseGermanMonth('062021') === null ? 1 : 0, 1);
 
