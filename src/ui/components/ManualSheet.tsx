@@ -50,6 +50,8 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
   // Sparplan-Schätzung der Kaufsumme (Modellrechnung)
   const [showEstimator, setShowEstimator] = useState(false);
   const [sparSeit, setSparSeit] = useState('');
+  /** Ausführungstag des Sparplans im Monat; leer = 1. */
+  const [sparTag, setSparTag] = useState('');
   const [estimating, setEstimating] = useState(false);
   const [estimateInfo, setEstimateInfo] = useState<string | null>(null);
   const nameRef = useRef<TextInputHandle>(null);
@@ -66,6 +68,7 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
     setShowSparCalendar(false);
     setShowEstimator(false);
     setSparSeit('');
+    setSparTag('');
     setEstimateInfo(null);
   };
 
@@ -131,10 +134,15 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
       Alert.alert('Startmonat prüfen', 'Schreibe den Start als MM.JJJJ, z. B. 06.2021.');
       return;
     }
+    const day = sparTag.trim() ? Number(sparTag) : 1;
+    if (!(day >= 1 && day <= 31)) {
+      Alert.alert('Kauftag prüfen', 'Der Tag im Monat liegt zwischen 1 und 31.');
+      return;
+    }
     setEstimating(true);
     try {
       const points = await fetchSeriesEur(fetch, cleanIsin);
-      const est = points ? estimateSavingsCost(points, month, localDate(), qty) : null;
+      const est = points ? estimateSavingsCost(points, month, localDate(), qty, day) : null;
       if (!est) {
         Alert.alert(
           'Schätzen nicht möglich',
@@ -447,6 +455,22 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
               accessibility: 'Startmonat im Kalender wählen',
               onCard: true,
             })}
+            <View style={[styles.row, { justifyContent: 'space-between', gap: 12 }]}>
+              <View style={{ flexShrink: 1, gap: 2 }}>
+                <Text style={[styles.label, { fontWeight: '600' }]}>Kauftag im Monat</Text>
+                <Text style={styles.small}>Wann dein Sparplan ausführt; ein, zwei Tage daneben machen kaum etwas aus</Text>
+              </View>
+              <TextInput
+                style={[input, { backgroundColor: theme.background, width: 72, textAlign: 'center' }]}
+                value={sparTag}
+                onChangeText={(v) => setSparTag(v.replace(/\D/g, '').slice(0, 2))}
+                keyboardType="number-pad"
+                placeholder="1."
+                placeholderTextColor={theme.muted}
+                inputAccessoryViewID={ACCESSORY_DONE}
+                accessibilityLabel="Ausführungstag des Sparplans im Monat"
+              />
+            </View>
             <Pressable
               disabled={estimating || !isin.trim() || !stueck.trim() || !sparSeit.trim()}
               onPress={estimate}

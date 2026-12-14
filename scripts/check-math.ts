@@ -439,6 +439,13 @@ check(
   check('Sparplan: Summe = Rate × Monate', doubled.cost, 200, 1e-9);
   check('Sparplan: Kurse müssen den Start abdecken', estimateSavingsCost([{ date: '2021-06-01', price: 100 }], '2021-01', '2021-12-31', 12) === null ? 1 : 0, 1);
   check('Sparplan: unter zwei Monaten keine Schätzung', estimateSavingsCost(flat, '2021-12', '2021-12-31', 1) === null ? 1 : 0, 1);
+  // Ausführungstag: der 15.08. liegt nach dem Stichtag 10.08. → nur Juni und Juli zählen
+  const mid = estimateSavingsCost(flat, '2021-06', '2021-08-10', 2, 15)!;
+  check('Sparplan: Kauftag 15. → Start am 15.', mid.start === '2021-06-15' && mid.months === 2 ? 1 : 0, 1);
+  // Tag 31 wird in kürzeren Monaten zum Monatsletzten (Februar: 28.)
+  const ultimo = estimateSavingsCost(flat, '2021-01', '2021-03-05', 2, 31)!;
+  check('Sparplan: Kauftag 31. → Februar am 28.', ultimo.start === '2021-01-31' && ultimo.months === 2 ? 1 : 0, 1);
+  check('Sparplan: Kauftag 0 → keine Schätzung', estimateSavingsCost(flat, '2021-01', '2021-12-31', 12, 0) === null ? 1 : 0, 1);
 }
 
 console.log('  Hinweise Demo:');

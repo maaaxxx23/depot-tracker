@@ -149,7 +149,7 @@ export interface SavingsEstimate {
   /** Rechnerische Monatsrate */
   monthly: number;
   months: number;
-  /** Erster Kauf (Monatsanfang), als Kaufdatum übernehmbar */
+  /** Erster Kauf (am Ausführungstag des Startmonats), als Kaufdatum übernehmbar */
   start: string;
 }
 
@@ -157,14 +157,20 @@ export interface SavingsEstimate {
  * Schätzt die Kaufsumme eines Sparplans: Modellrechnung mit gleichbleibender Monatsrate.
  * Eine feste Rate kauft je Monat Rate/Kurs Anteile; die Rate, die bis heute genau auf die
  * angegebene Stückzahl führt, ergibt die Summe. Nicht exakt, aber besser als gar kein Einstand.
+ *
+ * @param day Ausführungstag im Monat (1–31); in kürzeren Monaten der letzte Tag.
+ *   Ein, zwei Tage Unterschied fallen kaum ins Gewicht, ein fester 15. schon.
  */
-export function estimateSavingsCost(points: PricePoint[], startMonth: string, asOf: string, quantity: number): SavingsEstimate | null {
+export function estimateSavingsCost(points: PricePoint[], startMonth: string, asOf: string, quantity: number, day = 1): SavingsEstimate | null {
   if (!(quantity > 0) || !points.length || !/^\d{4}-\d{2}$/.test(startMonth)) return null;
+  if (!(Number.isInteger(day) && day >= 1 && day <= 31)) return null;
   const dates: string[] = [];
   let year = Number(startMonth.slice(0, 4));
   let month = Number(startMonth.slice(5, 7));
   while (dates.length <= 1200) {
-    const date = `${year}-${String(month).padStart(2, '0')}-01`;
+    // Tag 31 heißt in kürzeren Monaten „am Monatsletzten“ (Tag 0 des Folgemonats)
+    const lastOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(Math.min(day, lastOfMonth)).padStart(2, '0')}`;
     if (date > asOf) break;
     dates.push(date);
     month += 1;
