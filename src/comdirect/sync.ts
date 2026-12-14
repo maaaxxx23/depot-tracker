@@ -32,9 +32,12 @@ export async function finishLogin(login: ComdirectLogin, tan: string | undefined
   await openChallenges.reset();
   try {
     const fresh = await fetchRawPortfolio(api, token.accessToken);
-    // Ältere Umsätze aus früheren Abrufen behalten, comdirect liefert nur ein begrenztes Zeitfenster
+    // Ältere Umsätze aus früheren Abrufen behalten, comdirect liefert nur ein begrenztes Zeitfenster.
+    // Ein von Hand erfasstes Depot wird dagegen komplett ersetzt: seine Umsätze sind nur ein
+    // Spiegel der Eingaben und würden die echten Bank-Umsätze verfälschen.
     const stored = await loadStored();
-    const raw = { ...fresh, transactions: mergeTransactions(stored?.raw.transactions ?? [], fresh.transactions) };
+    const past = stored && stored.origin !== 'manual' ? stored.raw.transactions : [];
+    const raw = { ...fresh, transactions: mergeTransactions(past, fresh.transactions) };
     const fetchedAt = new Date().toISOString();
     const snapshots = await saveFetch(raw, fetchedAt, snapshotOf(raw, localDate(new Date(fetchedAt))));
     return { raw, fetchedAt, snapshots };

@@ -76,6 +76,18 @@ export async function findSymbol(fetchImpl: FetchLike, isin: string): Promise<st
   return (quotes.find((q) => EUR_SUFFIX.test(q.symbol!)) ?? quotes[0])?.symbol ?? null;
 }
 
+/** Name und Art eines Papiers zu einer ISIN (für von Hand erfasste Positionen); null ohne Treffer. */
+export async function lookupIsin(fetchImpl: FetchLike, isin: string): Promise<{ name: string; kind: 'ETF' | 'Aktie' | 'Sonstige' } | null> {
+  const json = await getJson(fetchImpl, `${BASE}/v1/finance/search?q=${encodeURIComponent(isin)}&quotesCount=10&newsCount=0`);
+  const quotes: { symbol?: string; longname?: string; shortname?: string; quoteType?: string }[] = (json?.quotes ?? []).filter(
+    (q: { symbol?: string }) => typeof q.symbol === 'string',
+  );
+  const hit = quotes.find((q) => EUR_SUFFIX.test(q.symbol!)) ?? quotes[0];
+  const name = hit?.longname || hit?.shortname;
+  if (!name) return null;
+  return { name, kind: hit!.quoteType === 'ETF' ? 'ETF' : hit!.quoteType === 'EQUITY' ? 'Aktie' : 'Sonstige' };
+}
+
 const isoDate = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -147,7 +159,8 @@ async function inEur(fetchImpl: FetchLike, chart: { currency: string; points: Pr
 /**
  * Holt Kurshistorien für die angegebenen Positionen und den Vergleichsindex.
  * Einzelne Fehlschläge werden übersprungen; die App nutzt dann nur die comdirect-Kurse.
- * @param current ISIN → aktueller Kurs laut comdirect (zur Plausibilitätsprüfung)
+ * @param current ISIN → aktueller Kurs laut comdirect (zur Plausibilitätsprüfung);
+ *   NaN bei von Hand erfassten Positionen – dann zählt der Yahoo-Kurs ungeprüft
  */
 export async function loadMarketData(fetchImpl: FetchLike, current: Record<string, number>, benchmarkChoice: BenchmarkChoice = BENCHMARK, now = new Date()): Promise<MarketData> {
   const series: Record<string, PricePoint[]> = {};
@@ -159,7 +172,7 @@ export async function loadMarketData(fetchImpl: FetchLike, current: Record<strin
       if (!symbol) continue;
       const points = await inEur(fetchImpl, await fetchChart(fetchImpl, symbol));
       const last = points[points.length - 1]?.price;
-      if (last && Math.abs(last / price - 1) <= MAX_DEVIATION) {
+      if (last && (!isFinite(price) || Math.abs(last / price - 1) <= MAX_DEVIATION)) {
         series[isin] = points;
         symbols[isin] = symbol;
       }

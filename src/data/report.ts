@@ -64,7 +64,12 @@ export function buildYearReportHtml(data: PortfolioData, overview: YearsOverview
       .map((cell) => `<td>${cell}</td>`)
       .join(''),
   );
-  const source = data.source.kind === 'comdirect' ? `comdirect-Abruf, Stand ${dayIso(data.asOf)}` : 'Demo-Daten';
+  const source =
+    data.source.kind === 'comdirect'
+      ? `comdirect-Abruf, Stand ${dayIso(data.asOf)}`
+      : data.source.kind === 'manual'
+        ? `Eigene Eingabe, Kurse von Yahoo, Stand ${dayIso(data.asOf)}`
+        : 'Demo-Daten';
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>${css}</style></head><body>
     <h1>Jahresbericht</h1>
     <div class="sub">${source}</div>

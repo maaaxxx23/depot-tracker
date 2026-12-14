@@ -7,6 +7,7 @@ import type { MarketData } from '../market/yahoo';
 import type { WithdrawalWish } from '../finance/withdrawal';
 import type { BackupLists, BackupSettings, StoredPortfolio } from './backupFormat';
 import type { FundComposition } from './holdingsImport';
+import { ManualPosition, manualRaw } from './manual';
 
 // Lokale Ablage auf dem iPhone (keine Zugangsdaten, die liegen im Schlüsselbund).
 
@@ -14,6 +15,7 @@ const KEYS = {
   raw: 'comdirect-raw-v1',
   fetchedAt: 'comdirect-fetched-at-v1',
   snapshots: 'comdirect-snapshots-v1',
+  origin: 'portfolio-origin-v1',
   openChallenges: 'comdirect-open-challenges-v1',
   market: 'market-prices-v1',
   lastBackup: 'last-backup-v1',
@@ -63,19 +65,21 @@ export async function replaceStored(stored: StoredPortfolio): Promise<void> {
     [KEYS.raw, JSON.stringify(stored.raw)],
     [KEYS.fetchedAt, JSON.stringify(stored.fetchedAt)],
     [KEYS.snapshots, JSON.stringify(stored.snapshots.slice(-MAX_SNAPSHOTS))],
+    [KEYS.origin, JSON.stringify(stored.origin ?? null)],
   ]);
 }
 
 export async function loadStored(): Promise<StoredPortfolio | null> {
-  const [raw, fetchedAt, snapshots] = await Promise.all([
+  const [raw, fetchedAt, snapshots, origin] = await Promise.all([
     readJson<RawPortfolio | null>(KEYS.raw, null),
     readJson<string | null>(KEYS.fetchedAt, null),
     readJson<Snapshot[]>(KEYS.snapshots, []),
+    readJson<'manual' | null>(KEYS.origin, null),
   ]);
-  return raw && fetchedAt ? { raw, fetchedAt, snapshots } : null;
+  return raw && fetchedAt ? { raw, fetchedAt, snapshots, ...(origin === 'manual' ? { origin: 'manual' as const } : {}) } : null;
 }
 
-/** Speichert den neuen Abruf; pro Tag bleibt der jeweils letzte Kurs-Snapshot. */
+/** Speichert den neuen comdirect-Abruf; pro Tag bleibt der jeweils letzte Kurs-Snapshot. */
 export async function saveFetch(raw: RawPortfolio, fetchedAt: string, snapshot: Snapshot): Promise<Snapshot[]> {
   const previous = await readJson<Snapshot[]>(KEYS.snapshots, []);
   const snapshots = [...previous.filter((s) => s.date !== snapshot.date), snapshot].sort((a, b) => a.date.localeCompare(b.date)).slice(-MAX_SNAPSHOTS);
@@ -83,8 +87,17 @@ export async function saveFetch(raw: RawPortfolio, fetchedAt: string, snapshot: 
     [KEYS.raw, JSON.stringify(raw)],
     [KEYS.fetchedAt, JSON.stringify(fetchedAt)],
     [KEYS.snapshots, JSON.stringify(snapshots)],
+    // Ein echter Abruf macht aus einem Hand-Depot wieder ein comdirect-Depot
+    [KEYS.origin, JSON.stringify(null)],
   ]);
   return snapshots;
+}
+
+/** Speichert das von Hand erfasste Depot; die Kurshistorie dazu kommt von Yahoo, nicht aus Snapshots. */
+export async function saveManual(positions: ManualPosition[]): Promise<StoredPortfolio> {
+  const stored: StoredPortfolio = { raw: manualRaw(positions), fetchedAt: new Date().toISOString(), snapshots: [], origin: 'manual' };
+  await replaceStored(stored);
+  return stored;
 }
 
 /** Zwischenspeicher der Kurshistorie, damit die App sie nicht bei jedem Start neu lädt. */

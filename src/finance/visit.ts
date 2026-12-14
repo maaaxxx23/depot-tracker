@@ -33,7 +33,7 @@ export type VisitBannerContent =
 /** Ab so langer Pause zählt das Öffnen als neuer Besuch. */
 export const NEW_VISIT_AFTER_MS = 60 * 60 * 1000;
 
-const pricedAtOf = (data: PortfolioData) => (data.source.kind === 'comdirect' ? data.source.pricedAt ?? data.source.fetchedAt : null);
+const pricedAtOf = (data: PortfolioData) => (data.source.kind === 'demo' ? null : data.source.pricedAt ?? data.source.fetchedAt);
 
 /** Hält Bestand und Kurse fest, z. B. wenn die App in den Hintergrund geht. Nur für echte Daten. */
 export function takeSnapshot(data: PortfolioData, now = new Date()): VisitSnapshot | null {
@@ -69,5 +69,5 @@ export function visitChange(base: VisitSnapshot | null, data: PortfolioData): Vi
   const rel = amount / before;
   // Unverändert (z. B. Kurse nur neu abgerufen, aber kein Handel): nichts anzeigen
   if (Math.abs(rel) < 0.00005) return null;
-  return { amount, rel, since: base.at, estimate: data.source.kind === 'comdirect' && !!data.source.pricedAt };
+  return { amount, rel, since: base.at, estimate: data.source.kind !== 'demo' && !!data.source.pricedAt };
 }

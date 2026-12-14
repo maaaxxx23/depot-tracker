@@ -11,6 +11,8 @@ export interface StoredPortfolio {
   raw: RawPortfolio;
   fetchedAt: string;
   snapshots: Snapshot[];
+  /** 'manual' = von Hand erfasstes Depot (ohne comdirect); fehlt bei comdirect-Daten */
+  origin?: 'manual';
 }
 
 const APP = 'depot-tracker';
@@ -155,7 +157,12 @@ export function parseBackup(text: string): StoredPortfolio {
   if (!file.raw || !Array.isArray(file.raw.positions) || !Array.isArray(file.raw.transactions) || typeof file.fetchedAt !== 'string') {
     throw new Error('Die Sicherung ist unvollständig.');
   }
-  return { raw: file.raw, fetchedAt: file.fetchedAt, snapshots: Array.isArray(file.snapshots) ? file.snapshots : [] };
+  return {
+    raw: file.raw,
+    fetchedAt: file.fetchedAt,
+    snapshots: Array.isArray(file.snapshots) ? file.snapshots : [],
+    ...(file.origin === 'manual' ? { origin: 'manual' as const } : {}),
+  };
 }
 
 /**
@@ -165,6 +172,9 @@ export function parseBackup(text: string): StoredPortfolio {
 export function mergeStored(current: StoredPortfolio | null, backup: StoredPortfolio): StoredPortfolio {
   if (!current) return backup;
   const newer = backup.fetchedAt > current.fetchedAt ? backup : current;
+  // Ein von Hand erfasstes Depot wird nicht zusammengeführt: seine Umsätze sind nur ein Spiegel
+  // der Eingaben, Vermischtes würde Positionen doppeln. Es gilt schlicht der neuere Stand.
+  if (current.origin === 'manual' || backup.origin === 'manual') return newer;
   const older = newer === backup ? current : backup;
   const snapshots = new Map<string, Snapshot>();
   for (const s of [...older.snapshots, ...newer.snapshots]) snapshots.set(s.date, s);

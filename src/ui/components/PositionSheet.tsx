@@ -13,8 +13,10 @@ import { SecurityIds } from './SecurityIds';
 interface Props {
   position: PositionResult | null;
   color: string;
-  /** Einstandswert laut comdirect; null bei Demo-Daten */
+  /** Einstandswert laut comdirect bzw. eigener Kaufsumme; null bei Demo-Daten */
   bankCost: number | null;
+  /** Das Depot ist von Hand erfasst: der Einstand ist die eigene Kaufsumme, nicht die Bankangabe */
+  manual?: boolean;
   /** Bisher bezahlte Steuer auf die Vorabpauschale; null = keine bekannt */
   prepaidTax: number | null;
   /** Eigene Notiz zu dieser Position */
@@ -26,7 +28,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function PositionSheet({ position, color, bankCost, prepaidTax, note, onNoteChange, plan, onMarkPlan, onClose }: Props) {
+export function PositionSheet({ position, color, bankCost, manual, prepaidTax, note, onNoteChange, plan, onMarkPlan, onClose }: Props) {
   const { theme, styles } = useStyles();
   // Eigener Entwurf während des Tippens; beim Wechsel der Position neu übernehmen
   const [draft, setDraft] = useState(note);
@@ -79,8 +81,8 @@ export function PositionSheet({ position, color, bankCost, prepaidTax, note, onN
           ...(bankCost !== null
             ? [
                 // Bankdaten: Einstandswert enthält die Gebühren, die die API sonst nicht einzeln liefert
-                { label: 'Einstandswert', value: eur(bankCost), private: true },
-                { label: 'Gewinn seit Kauf (comdirect)', value: signedEur(p.value - bankCost), color: signColor(theme, p.value - bankCost), private: true },
+                { label: 'Einstandswert', ...(manual ? { hint: 'deine Kaufsumme' } : {}), value: eur(bankCost), private: true },
+                { label: manual ? 'Gewinn seit Kauf' : 'Gewinn seit Kauf (comdirect)', value: signedEur(p.value - bankCost), color: signColor(theme, p.value - bankCost), private: true },
                 { label: 'Gewinn seit Kauf in %', value: pct(bankCost > 0 ? (p.value - bankCost) / bankCost : null), color: signColor(theme, p.value - bankCost) },
                 // comdirect rechnet Ausschüttungen nicht in „seit Kauf“ ein; sie stecken aber in der Rendite der App
                 ...(p.dividends > 0 ? [{ label: 'Erhaltene Ausschüttungen (netto)', value: eur(p.dividends), private: true }] : []),

@@ -9,6 +9,7 @@ import { REVIEW_DAYS, reviewLastMonth, reviewToShow } from '../src/finance/month
 import { averageAnnualReturn, corridorMonths, detectSavings, monthsToGoal, projectGoal, projectSeries } from '../src/finance/savings';
 import { computeMovers } from '../src/finance/movers';
 import { capitalToConsume, capitalToPreserve, monthlyFromCapital, roundCapital } from '../src/finance/withdrawal';
+import { normalizeIsin, parseGermanDate, parseGermanNumber } from '../src/data/manual';
 import { buildInsights, concentration, drawdownOfCurrentHoldings, nextMilestone, savingsStreak } from '../src/finance/insights';
 import { PortfolioData, Transaction } from '../src/types';
 
@@ -400,6 +401,26 @@ check(
   const january = vorabData({ asOf: '2027-01-10' });
   check('Vorab: Hinweis im Januar fürs Vorjahr', buildInsights(january, analyzePositions(january)).some((i) => i.id === 'vorabpauschale' && String(i.parts[0]).includes('2026') && String(i.parts[0]).includes('2027')) ? 1 : 0, 1);
   check('Vorab: kein Hinweis ohne Kursanstieg', hasVorab({ ...done, asOf: '2026-12-15', prices: { ...done.prices, ETF: [{ date: '2024-01-05', price: 80 }, { date: '2025-12-31', price: 100 }, { date: '2026-11-06', price: 100 }] } }), 0);
+}
+
+// --- Hand-Depot: Eingaben lesen (Zahl, Datum, ISIN) ---
+{
+  const num = (s: string) => parseGermanNumber(s) ?? -1;
+  check('Eingabe: deutsches Zahlenformat', num('1.234,56'), 1234.56);
+  check('Eingabe: Komma als Dezimaltrenner', num('3,5'), 3.5);
+  check('Eingabe: Punkt als Dezimalpunkt', num('1.5'), 1.5);
+  check('Eingabe: Tausenderpunkte ohne Komma', num('1.234'), 1234);
+  check('Eingabe: führende Null bleibt dezimal', num('0.750'), 0.75);
+  check('Eingabe: Euro-Zeichen und Leerzeichen stören nicht', num('2.500 €'), 2500);
+  check('Eingabe: Unlesbares → null', parseGermanNumber('abc') === null && parseGermanNumber('') === null && parseGermanNumber('-3') === null ? 1 : 0, 1);
+  check('Eingabe: 0 ist keine Stückzahl', parseGermanNumber('0') === null ? 1 : 0, 1);
+  check('Eingabe: deutsches Datum', parseGermanDate('24.06.2021') === '2021-06-24' ? 1 : 0, 1);
+  check('Eingabe: einstellige Tage und Monate', parseGermanDate('1.1.2024') === '2024-01-01' ? 1 : 0, 1);
+  check('Eingabe: ISO-Datum bleibt', parseGermanDate('2024-12-24') === '2024-12-24' ? 1 : 0, 1);
+  check('Eingabe: unmögliches Datum → null', parseGermanDate('31.02.2024') === null && parseGermanDate('24.6.21') === null ? 1 : 0, 1);
+  check('Eingabe: ISIN wird bereinigt', normalizeIsin(' ie00b4l5y983 ') === 'IE00B4L5Y983' ? 1 : 0, 1);
+  check('Eingabe: Apple-ISIN gültig', normalizeIsin('US0378331005') === 'US0378331005' ? 1 : 0, 1);
+  check('Eingabe: Tippfehler fällt an der Prüfziffer auf', normalizeIsin('US0378331004') === null && normalizeIsin('US037833100') === null ? 1 : 0, 1);
 }
 
 console.log('  Hinweise Demo:');

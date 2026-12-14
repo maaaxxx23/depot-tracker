@@ -28,7 +28,8 @@ export const GUIDE: GuideSection[] = [
     icon: 'sparkles-outline',
     title: 'Was die App macht',
     body: [
-      'Depot Tracker zeigt dein comdirect-Depot ruhig und auf einen Blick: wie viel es wert ist, wie gut dein Geld wirklich gearbeitet hat und ob du besser oder schlechter liegst als ein einfacher MSCI-World-ETF.',
+      'Depot Tracker zeigt dein Depot ruhig und auf einen Blick: wie viel es wert ist, wie gut dein Geld wirklich gearbeitet hat und ob du besser oder schlechter liegst als ein einfacher MSCI-World-ETF.',
+      'Am bequemsten mit einem comdirect-Depot (automatischer Abruf). Bei jeder anderen Bank erfasst du deine Positionen einmal von Hand – siehe „Depot ohne comdirect“.',
       'Die App liest nur. Sie kann keine Aufträge erteilen und kein Geld bewegen.',
     ],
   },
@@ -42,6 +43,17 @@ export const GUIDE: GuideSection[] = [
       '4. Bestätige die Anmeldung in der photoTAN-App. Danach lädt die App Positionen und Umsätze.',
       'Alles wird nur im Schlüsselbund dieses iPhones gespeichert. „Gespeichert“ heißt dabei nur abgelegt – ob die Daten stimmen, prüft erst das Aktualisieren (↻ oben): Klappt die Anmeldung, passt alles; sonst sagt dir die App, was falsch ist (z. B. „Zugangsnummer oder PIN ist falsch“).',
       'Falls iOS beim Eintippen anbietet, das Passwort zu sichern: Das wäre Apples iCloud-Schlüsselbund und hat mit der App nichts zu tun. Du kannst dort ruhig „Nein“ wählen – die App speichert deine Daten trotzdem, in ihrem eigenen Schlüsselbund-Bereich auf diesem iPhone.',
+    ],
+  },
+  {
+    icon: 'create-outline',
+    title: 'Depot ohne comdirect',
+    body: [
+      'Du bist bei einer anderen Bank? Dann erfasst du dein Depot einmal von Hand: unten auf „comdirect verbinden“ tippen und dort „Depot von Hand erfassen“ wählen.',
+      'Je Position reichen die ISIN (steht in jeder Abrechnung und in deinem Onlinebanking) und die Stückzahl. Die Kurse holt die App dann über die ISIN von Yahoo – beim Öffnen und alle 15 Minuten neu, der ↻-Pfeil oben erzwingt einen frischen Abruf.',
+      'Mit der Kaufsumme (Einstand inklusive Gebühren) zeigt die App zusätzlich „seit Kauf“, mit dem Kaufdatum reichen Chart und Rendite bis zum Kauf zurück. Beides ist freiwillig und lässt sich jederzeit nachtragen.',
+      'Nach einem Kauf oder Verkauf änderst du einfach die Stückzahl der Position – einen automatischen Abgleich mit der Bank gibt es hier nicht. Ausschüttungen und exakte Gebühren kennt die App in diesem Modus ebenfalls nicht; die Rendite rechnet deshalb nur mit Kursen und deinen Angaben.',
+      'Alles andere funktioniert wie mit comdirect: Chart, Vergleichsindex, „Was steckt drin“ mit deinen ETF-Listen, Ziel und Sicherung. Deine Eingaben bleiben auf dem iPhone; Yahoo sieht nur die ISINs, nie Stückzahlen oder Beträge.',
     ],
   },
   {

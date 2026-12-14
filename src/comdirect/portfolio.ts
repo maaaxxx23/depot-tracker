@@ -10,7 +10,7 @@ interface AmountValue {
   unit?: string;
 }
 
-interface RawInstrument {
+export interface RawInstrument {
   instrumentId?: string;
   wkn?: string;
   isin?: string;
@@ -154,6 +154,19 @@ const idOf = (i?: RawInstrument | null, fallback?: string) => i?.isin || i?.wkn 
 const kindOf = (type?: string): Instrument['kind'] => (type === 'ETF' ? 'ETF' : type === 'SHARE' ? 'Aktie' : 'Sonstige');
 const typeKey = (t: RawTransaction['transactionType']) => (typeof t === 'string' ? t : t?.key);
 
+/**
+ * Referenzkurs je ISIN für die Plausibilitätsprüfung der Yahoo-Kurse.
+ * NaN für Positionen ohne eigenen Kurs (von Hand erfasst): dort zählt der Yahoo-Kurs ungeprüft.
+ */
+export function referencePrices(raw: RawPortfolio): Record<string, number> {
+  const prices: Record<string, number> = {};
+  for (const p of raw.positions) {
+    const isin = idOf(p.instrument, p.wkn);
+    if (isin) prices[isin] = num(p.currentPrice?.price);
+  }
+  return prices;
+}
+
 /** Aktuelle Kurse als Snapshot für spätere Abrufe. */
 export function snapshotOf(raw: RawPortfolio, date: string): Snapshot {
   const prices: Record<string, number> = {};
@@ -172,6 +185,7 @@ export function snapshotOf(raw: RawPortfolio, date: string): Snapshot {
  * Gibt es neuere Kurse als den Abruf, wird der letzte bekannte Bestand damit bewertet (Schätzung):
  * asOf ist dann der Tag des neuesten Kurses, source.pricedAt dessen Zeitpunkt.
  * @param asOf Tag des comdirect-Abrufs
+ * @param origin 'manual' = die Daten stammen aus eigenen Eingaben statt von comdirect
  */
 export function mapPortfolio(
   raw: RawPortfolio,
@@ -179,6 +193,7 @@ export function mapPortfolio(
   asOf: string,
   fetchedAt: string,
   market?: Pick<MarketData, 'series' | 'benchmark' | 'benchmarkKey' | 'quotes' | 'benchmarkQuote'> | null,
+  origin?: 'manual',
 ): PortfolioData {
   // Der CSV-Export kennt nur die WKN: über die Daten der Schnittstelle der ISIN zuordnen
   const isinOfWkn = new Map<string, string>();
@@ -326,7 +341,7 @@ export function mapPortfolio(
     asOf: valuationDay,
     costBasis,
     prepaidTax,
-    source: { kind: 'comdirect', fetchedAt, ...(pricedAt ? { pricedAt } : {}) },
+    source: { kind: origin === 'manual' ? 'manual' : 'comdirect', fetchedAt, ...(pricedAt ? { pricedAt } : {}) },
   };
 }
 

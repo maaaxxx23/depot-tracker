@@ -6,7 +6,8 @@ import { mapPortfolio } from '../comdirect/portfolio';
 import { localDate } from '../comdirect/sync';
 import { backupDue, exportBackup, pickHoldings } from '../data/backup';
 import type { FundComposition } from '../data/holdingsImport';
-import { benchmarkPreference, chartModePreference, compositionStore, industryStore, moversStore, assumedReturnPreference, goalPreference, loadSettings, monthReviewCollapsed, monthReviewDismissed, monthReviewPreference, positionNotes, savingsMarks, targetSharesPreference, lastBackup, loadStored, marketCache, StoredPortfolio, welcomeSeen } from '../data/store';
+import { ManualPosition, manualPositionsOf } from '../data/manual';
+import { benchmarkPreference, chartModePreference, clearStored, compositionStore, industryStore, moversStore, assumedReturnPreference, goalPreference, loadSettings, monthReviewCollapsed, monthReviewDismissed, monthReviewPreference, positionNotes, saveManual, savingsMarks, targetSharesPreference, lastBackup, loadStored, marketCache, StoredPortfolio, welcomeSeen } from '../data/store';
 import { IndustryCache, loadIndustries } from '../market/industries';
 import { loadMovers, MoverCache, moversStale } from '../market/movers';
 import { refreshMarket } from '../market/refresh';
@@ -38,6 +39,7 @@ import { Hero } from '../ui/components/Hero';
 import { InsightList } from '../ui/components/InsightList';
 import { MonthReviewCard } from '../ui/components/MonthReviewCard';
 import { LoginSheet } from '../ui/components/LoginSheet';
+import { ManualSheet } from '../ui/components/ManualSheet';
 import { PositionList, positionColor } from '../ui/components/PositionList';
 import { PositionSheet } from '../ui/components/PositionSheet';
 import { SuccessToast } from '../ui/components/SuccessToast';
@@ -61,7 +63,7 @@ const periodsFor = (asOf: string) => {
   ];
 };
 
-type OpenSheet = 'welcome' | 'benchmark' | 'connect' | 'login' | 'help' | 'years' | 'goal' | 'allocation' | 'composition' | null;
+type OpenSheet = 'welcome' | 'benchmark' | 'connect' | 'login' | 'manual' | 'help' | 'years' | 'goal' | 'allocation' | 'composition' | null;
 
 /** Stationen der Spotlight-Tour über dem Demo-Depot. */
 const TOUR_STEPS = [
@@ -124,9 +126,12 @@ export function DashboardScreen() {
     };
   }, []);
   const data = useMemo(
-    () => (stored ? mapPortfolio(stored.raw, stored.snapshots, localDate(new Date(stored.fetchedAt)), stored.fetchedAt, market) : demo),
+    () => (stored ? mapPortfolio(stored.raw, stored.snapshots, localDate(new Date(stored.fetchedAt)), stored.fetchedAt, market, stored.origin) : demo),
     [stored, market, demo],
   );
+  // Von Hand erfasstes Depot (ohne comdirect): die Eingaben stecken im gespeicherten Stand
+  const manual = stored?.origin === 'manual';
+  const manualPositions = useMemo<ManualPosition[]>(() => (stored?.origin === 'manual' ? manualPositionsOf(stored.raw) : []), [stored]);
   const visit = useVisit(data, marketSettled);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [periodIndex, setPeriodIndex] = useState(1);
@@ -231,6 +236,37 @@ export function DashboardScreen() {
       cancelled = true;
     };
   }, [stored, marketLoaded, tick]);
+
+  // Hand-Depot: Speichern baut den gespeicherten Stand neu auf; eine leere Liste löscht ihn (zurück zur Demo)
+  const saveManualPositions = async (next: ManualPosition[]) => {
+    if (next.length === 0) {
+      await clearStored();
+      setStored(null);
+      return;
+    }
+    setStored(await saveManual(next));
+  };
+
+  // ↻ im Hand-Depot: holt frische Yahoo-Kurse statt der comdirect-Anmeldung
+  const refreshQuotes = () => {
+    if (!stored || refreshing.current) return;
+    refreshing.current = true;
+    refreshMarket(stored, marketRef.current, true)
+      .then((next) => {
+        if (next) {
+          setMarket(next);
+          successFeedback();
+          setToast(`Kurse aktualisiert · ${dateTime(new Date())}`);
+        } else {
+          setToast('Keine neuen Kurse – bist du offline?');
+        }
+      })
+      .catch(() => setToast('Keine neuen Kurse – bist du offline?'))
+      .finally(() => {
+        refreshing.current = false;
+        setMarketSettled((n) => n + 1);
+      });
+  };
 
   // Zeiträume, die vor den ersten Umsatz reichen, zeigen dasselbe wie „Max“ und werden ausgegraut
   const first = useMemo(() => data.transactions.reduce((d, t) => (t.date < d ? t.date : d), data.asOf), [data]);
@@ -340,7 +376,7 @@ export function DashboardScreen() {
   const period = periods[activeIndex];
   const selectedIndex = selected ? positions.findIndex((p) => p.instrument.isin === selected.instrument.isin) : 0;
   const updatedAt = useMemo(
-    () => (data.source.kind === 'comdirect' ? new Date(data.source.pricedAt ?? data.source.fetchedAt) : new Date()),
+    () => (data.source.kind !== 'demo' ? new Date(data.source.pricedAt ?? data.source.fetchedAt) : new Date()),
     [data],
   );
   const holdingsFrom = data.source.kind === 'comdirect' && data.source.pricedAt ? new Date(data.source.fetchedAt) : null;
@@ -523,7 +559,7 @@ export function DashboardScreen() {
       >
         <View ref={(r) => void (tourTargets.current.hero = r)} collapsable={false}>
           <Hero
-            demo={data.source.kind !== 'comdirect'}
+            demo={data.source.kind === 'demo'}
             value={result.endValue}
             gain={result.gain}
             irr={result.irr}
@@ -532,7 +568,8 @@ export function DashboardScreen() {
             holdingsFrom={holdingsFrom}
             sinceBuy={sinceBuy}
             onPreviewVisit={() => visit.show(result.endValue)}
-            onRefresh={() => setSheet(setup ? 'login' : 'connect')}
+            onRefresh={() => (manual ? refreshQuotes() : setSheet(setup ? 'login' : 'connect'))}
+            refreshLabel={manual ? 'Kurse aktualisieren' : undefined}
           />
         </View>
         <View ref={(r) => void (tourTargets.current.chart = r)} collapsable={false}>
@@ -541,7 +578,7 @@ export function DashboardScreen() {
             periods={periods}
             periodIndex={activeIndex}
             available={available}
-            historyHint={available.every(Boolean) ? null : `Umsätze von comdirect reichen bis ${monthYear(first)} zurück`}
+            historyHint={available.every(Boolean) ? null : manual ? `Dein erster erfasster Kauf ist von ${monthYear(first)}` : `Umsätze von comdirect reichen bis ${monthYear(first)} zurück`}
             mode={chartMode}
             onModeChange={changeChartMode}
             onPeriodChange={setPeriodIndex}
@@ -564,7 +601,7 @@ export function DashboardScreen() {
         <View ref={(r) => void (tourTargets.current.positions = r)} collapsable={false}>
           <PositionList positions={positions} onSelect={setSelected} allocation={allocation} onEditTargets={() => setSheet('allocation')} />
         </View>
-        {data.source.kind === 'comdirect' && <CompositionCard result={composition} overlap={overlap} positions={positions} onOpen={() => setSheet('composition')} />}
+        {data.source.kind !== 'demo' && <CompositionCard result={composition} overlap={overlap} positions={positions} onOpen={() => setSheet('composition')} />}
         <View ref={(r) => void (tourTargets.current.footer = r)} collapsable={false}>
           {/* Fußzeile: stille Quellenangabe, darunter die beiden Links in einer Zeile */}
           <Text style={[styles.small, { textAlign: 'center', marginTop: 4 }]}>
@@ -572,11 +609,13 @@ export function DashboardScreen() {
               ? holdingsFrom
                 ? `Bestand: comdirect, ${dateTime(holdingsFrom)} · Kurse: Stand ${dateTime(updatedAt)}`
                 : `comdirect · Stand ${dateTime(updatedAt)}`
-              : 'Demo-Daten'}
+              : data.source.kind === 'manual'
+                ? `Eigene Eingabe · Kurse: Yahoo, Stand ${dateTime(updatedAt)}`
+                : 'Demo-Daten'}
           </Text>
           <View style={{ flexDirection: 'row', alignSelf: 'center', alignItems: 'center' }}>
             <Pressable onPress={() => setSheet('connect')} accessibilityRole="button" hitSlop={6} style={({ pressed }) => ({ paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
-              <Text style={[styles.small, { color: theme.accent }]}>{setup ? 'Zugang verwalten' : 'comdirect verbinden'}</Text>
+              <Text style={[styles.small, { color: theme.accent }]}>{manual ? 'Depot & Einstellungen' : setup ? 'Zugang verwalten' : 'comdirect verbinden'}</Text>
             </Pressable>
             <Text style={styles.small}>{'  ·  '}</Text>
             <Pressable onPress={() => setSheet('help')} accessibilityRole="button" hitSlop={6} style={({ pressed }) => ({ paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
@@ -595,8 +634,8 @@ export function DashboardScreen() {
           name={data.benchmark.name}
           periodLabel={`Zeitraum: ${period.long}`}
           // Bei Demo-Daten gibt es keine Auswahl: dort ist der Vergleich Teil der Beispieldaten
-          choiceKey={data.source.kind === 'comdirect' ? benchmarkKey : undefined}
-          onChoose={data.source.kind === 'comdirect' ? changeBenchmark : undefined}
+          choiceKey={data.source.kind !== 'demo' ? benchmarkKey : undefined}
+          onChoose={data.source.kind !== 'demo' ? changeBenchmark : undefined}
         />
       )}
       {visit.banner && (
@@ -690,6 +729,9 @@ export function DashboardScreen() {
         visible={sheet === 'connect'}
         setup={setup}
         connected={stored !== null}
+        manual={manual}
+        manualCount={manualPositions.length}
+        onManual={() => setSheet('manual')}
         reviewEnabled={reviewEnabled}
         onReviewEnabledChange={changeReviewEnabled}
         highlightSchutz={connectHighlight}
@@ -719,6 +761,7 @@ export function DashboardScreen() {
           setSheet(null);
         }}
       />
+      <ManualSheet visible={sheet === 'manual'} positions={manualPositions} onClose={() => setSheet(null)} onSave={saveManualPositions} />
       {setup && (
         <LoginSheet
           visible={sheet === 'login'}
@@ -736,6 +779,7 @@ export function DashboardScreen() {
       <PositionSheet
         position={selected}
         color={positionColor(theme, selectedIndex)}
+        manual={manual}
         bankCost={selected && data.costBasis ? data.costBasis[selected.instrument.isin] ?? null : null}
         prepaidTax={selected && data.prepaidTax ? data.prepaidTax[selected.instrument.isin] ?? null : null}
         note={selected ? notes[selected.instrument.isin] ?? '' : ''}

@@ -39,7 +39,7 @@ export function WelcomeSheet({ visible, onDone, onTour, onHelp }: Props) {
       {card(
         'link-outline',
         'Eigenes Depot verbinden',
-        'Dafür brauchst du ein comdirect-Konto und schaltest einmalig den API-Zugang im Onlinebanking frei. Danach unten auf „comdirect verbinden“ tippen – die Schritt-für-Schritt-Anleitung findest du jederzeit unter „Anleitung & FAQ“.',
+        'Mit comdirect: einmalig den API-Zugang im Onlinebanking freischalten, dann unten auf „comdirect verbinden“ tippen – die Schritt-für-Schritt-Anleitung steht unter „Anleitung & FAQ“. Bei einer anderen Bank: dort unter „Andere Bank?“ dein Depot einmal von Hand erfassen, die Kurse holt die App von Yahoo.',
       )}
       {card(
         'lock-closed-outline',

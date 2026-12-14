@@ -44,5 +44,7 @@ export interface PortfolioData {
   source:
     | { kind: 'demo' }
     /** pricedAt: gesetzt, wenn der Bestand mit neueren Yahoo-Kursen bewertet ist (Schätzung) */
-    | { kind: 'comdirect'; fetchedAt: string; pricedAt?: string };
+    | { kind: 'comdirect'; fetchedAt: string; pricedAt?: string }
+    /** Von Hand erfasstes Depot; fetchedAt = letzte Änderung der Eingaben, Kurse kommen von Yahoo */
+    | { kind: 'manual'; fetchedAt: string; pricedAt?: string };
 }

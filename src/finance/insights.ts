@@ -131,7 +131,11 @@ export function buildInsights(data: PortfolioData, positions: PositionResult[], 
       insights.push({
         id: 'vorabpauschale',
         tone: 'info',
-        parts: [`Vorabpauschale für ${year}: comdirect bucht Anfang Januar ${year + 1} voraussichtlich`, { amount: vorab.tax }, 'Steuer ab.'],
+        parts: [
+          `Vorabpauschale für ${year}: ${data.source.kind === 'manual' ? 'deine Bank' : 'comdirect'} bucht Anfang Januar ${year + 1} voraussichtlich`,
+          { amount: vorab.tax },
+          'Steuer ab.',
+        ],
       });
     }
   }

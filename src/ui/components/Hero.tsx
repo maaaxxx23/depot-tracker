@@ -18,6 +18,8 @@ interface Props {
   /** Gewinn seit Kauf so, wie die Bank ihn rechnet (Wert − Einstandswert); null ohne Bankdaten */
   sinceBuy: { gain: number; rel: number } | null;
   onRefresh: () => void;
+  /** Was der ↻-Pfeil tut (Vorlesefunktion); ohne Angabe die comdirect-Aktualisierung */
+  refreshLabel?: string;
   /** Langer Druck auf den Depotwert: Besuchs-Banner als Vorschau zeigen */
   onPreviewVisit?: () => void;
 }
@@ -26,7 +28,7 @@ interface Props {
  * Kopf der Startseite, bewusst ruhig: Wert, eine kleine Stand-Zeile und knappe Kennzahlen.
  * Die Details (Yahoo-Schätzung, Einstand laut comdirect) stehen in Fußzeile und Hilfe.
  */
-export function Hero({ demo, value, gain, irr, periodLabel, updatedAt, holdingsFrom, sinceBuy, onRefresh, onPreviewVisit }: Props) {
+export function Hero({ demo, value, gain, irr, periodLabel, updatedAt, holdingsFrom, sinceBuy, onRefresh, refreshLabel, onPreviewVisit }: Props) {
   const { theme, styles } = useStyles();
   const { hidden, toggle } = usePrivacy();
   const gainStyle = [styles.number, { fontSize: font.title, fontWeight: '600' as const, color: signColor(theme, irr) }];
@@ -36,7 +38,7 @@ export function Hero({ demo, value, gain, irr, periodLabel, updatedAt, holdingsF
       <View style={[styles.row, { justifyContent: 'space-between' }]}>
         <Text style={{ fontSize: font.title, fontWeight: '600', color: theme.muted }}>{demo ? 'Demo-Depot' : 'Depot'}</Text>
         <View style={[styles.row, { gap: 14 }]}>
-          <Pressable onPress={onRefresh} hitSlop={10} accessibilityLabel="Mit comdirect aktualisieren">
+          <Pressable onPress={onRefresh} hitSlop={10} accessibilityLabel={refreshLabel ?? 'Mit comdirect aktualisieren'}>
             <Ionicons name="refresh" size={21} color={theme.muted} />
           </Pressable>
           <Pressable onPress={toggle} hitSlop={10} accessibilityLabel={hidden ? 'Beträge zeigen' : 'Beträge verbergen'}>

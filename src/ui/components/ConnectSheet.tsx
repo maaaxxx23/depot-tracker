@@ -21,6 +21,12 @@ interface Props {
   setup: Setup | null;
   /** Mindestens ein Abruf hat schon geklappt; vorher gilt der Zugang als „noch nicht geprüft“ */
   connected: boolean;
+  /** Das Depot ist von Hand erfasst (ohne comdirect) */
+  manual: boolean;
+  /** Zahl der von Hand erfassten Positionen */
+  manualCount: number;
+  /** Öffnet das Blatt zum Erfassen bzw. Bearbeiten der eigenen Positionen */
+  onManual: () => void;
   /** Tour-Finale: zum Schutz-Bereich scrollen und ihn mit Face-ID-Tipp hervorheben */
   highlightSchutz?: boolean;
   /** Beendet die Hervorhebung: Sperre wurde eingeschaltet oder „Später“ gewählt */
@@ -48,8 +54,8 @@ function KeyboardBar({ label, onPress }: { label: string; onPress: () => void })
   );
 }
 
-/** Einrichtung des comdirect-Zugangs; alles landet im iOS-Schlüsselbund. */
-export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSchutzHighlightDone, onClose, onSaved, onDisconnected, onRestored, reviewEnabled, onReviewEnabledChange }: Props) {
+/** Einrichtung des comdirect-Zugangs (oder des Hand-Depots) samt Einstellungen; Zugangsdaten landen im iOS-Schlüsselbund. */
+export function ConnectSheet({ visible, setup, connected, manual, manualCount, onManual, highlightSchutz, onSchutzHighlightDone, onClose, onSaved, onDisconnected, onRestored, reviewEnabled, onReviewEnabledChange }: Props) {
   const { theme, styles } = useStyles();
   // Tour-Finale: nach dem Öffnen zum Schutz-Bereich scrollen
   const sheetScroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -66,6 +72,8 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
   const [saving, setSaving] = useState(false);
   // Solange ein Zugang gespeichert ist, bleiben die Felder eingeklappt
   const [editing, setEditing] = useState(!setup);
+  // Im Hand-Depot sind die comdirect-Felder versteckt, bis jemand wechseln will
+  const [comdirectWanted, setComdirectWanted] = useState(false);
   const secretRef = useRef<TextInputHandle>(null);
   const usernameRef = useRef<TextInputHandle>(null);
   const pinRef = useRef<TextInputHandle>(null);
@@ -77,6 +85,7 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
     setUsername(setup?.username ?? '');
     setPin('');
     setEditing(!setup);
+    setComdirectWanted(false);
     appLockPreference.get().then(setLock).catch(() => {});
     autoLockPreference.get().then(setAutoLock).catch(() => {});
     hapticsPreference.get().then(setHaptics).catch(() => {});
@@ -164,7 +173,7 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
   const backup = async () => {
     setBusy(true);
     try {
-      if (!(await exportBackup())) Alert.alert('Noch nichts zu sichern', 'Rufe zuerst einmal deine Daten von comdirect ab.');
+      if (!(await exportBackup())) Alert.alert('Noch nichts zu sichern', 'Rufe zuerst einmal deine Daten von comdirect ab oder erfasse dein Depot von Hand.');
     } catch (e) {
       Alert.alert('Sichern fehlgeschlagen', e instanceof Error ? e.message : String(e));
     } finally {
@@ -249,18 +258,24 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
   const secondaryText = { color: theme.accent, fontSize: font.body, fontWeight: '600' as const };
 
   const disconnect = () =>
-    Alert.alert('Zugang löschen?', 'Zugangsdaten und gespeicherte Depotdaten werden von diesem iPhone entfernt. Sichere vorher deine Daten, wenn du die gesammelten Umsätze behalten willst.', [
-      { text: 'Abbrechen', style: 'cancel' },
-      {
-        text: 'Löschen',
-        style: 'destructive',
-        onPress: async () => {
-          await clearCredentials();
-          await clearStored();
-          onDisconnected();
+    Alert.alert(
+      setup ? 'Zugang löschen?' : 'Depot löschen?',
+      setup
+        ? 'Zugangsdaten und gespeicherte Depotdaten werden von diesem iPhone entfernt. Sichere vorher deine Daten, wenn du die gesammelten Umsätze behalten willst.'
+        : 'Deine erfassten Positionen und die gespeicherten Daten werden von diesem iPhone entfernt. Sichere vorher, wenn du sie behalten willst.',
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Löschen',
+          style: 'destructive',
+          onPress: async () => {
+            await clearCredentials();
+            await clearStored();
+            onDisconnected();
+          },
         },
-      },
-    ]);
+      ],
+    );
 
   const input = {
     backgroundColor: theme.card,
@@ -282,12 +297,26 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="comdirect-Zugang"
+      title={manual ? 'Depot & Einstellungen' : 'comdirect-Zugang'}
       scrollRef={sheetScroll}
       notice={toast ? <SuccessToast message={toast} topInset={2} onDone={() => setToast(null)} /> : undefined}
     >
-      <Text style={[styles.label, { fontWeight: '600', paddingHorizontal: 4 }]}>Zugangsdaten</Text>
-      {setup && !editing ? (
+      <Text style={[styles.label, { fontWeight: '600', paddingHorizontal: 4 }]}>{manual && !comdirectWanted ? 'Dein Depot' : 'Zugangsdaten'}</Text>
+      {manual && !comdirectWanted ? (
+        /* Hand-Depot: keine Zugangsdaten nötig, nur der Weg zu den Positionen */
+        <View style={[styles.card, { gap: 10 }]}>
+          <Text style={styles.small}>
+            Von Hand erfasst: {manualCount === 1 ? 'eine Position' : `${manualCount} Positionen`}. Die Kurse holt die App
+            über die ISIN von Yahoo – ganz ohne Bankzugang, es verlässt nichts dein iPhone.
+          </Text>
+          <Pressable onPress={onManual} style={({ pressed }) => [secondary, { opacity: pressed ? 0.6 : 1 }]}>
+            <Text style={secondaryText}>Positionen bearbeiten</Text>
+          </Pressable>
+          <Pressable onPress={() => setComdirectWanted(true)} hitSlop={6} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+            <Text style={[styles.small, { color: theme.accent, fontWeight: '600' }]}>Du bist doch bei comdirect? Zugang einrichten</Text>
+          </Pressable>
+        </View>
+      ) : setup && !editing ? (
         /* Eingeklappt, solange ein Zugang gespeichert ist: nur Zusammenfassung und Knopf zum Ändern */
         <View style={[styles.card, { gap: 10 }]}>
           <Text style={styles.small}>
@@ -311,6 +340,11 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
             Alles wird nur im Schlüsselbund dieses iPhones gespeichert, die PIN zusätzlich mit Face ID geschützt. Die App liest
             nur und kann keine Aufträge erteilen.
           </Text>
+          {manual && (
+            <Text style={[styles.small, { color: theme.warn }]}>
+              Sobald ein comdirect-Abruf klappt, ersetzt er dein von Hand erfasstes Depot.
+            </Text>
+          )}
 
           {field(
             'Client ID',
@@ -368,6 +402,22 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
           >
             <Text style={{ color: theme.onAccent, fontSize: font.button, fontWeight: '600' }}>Speichern</Text>
           </Pressable>
+        </>
+      )}
+
+      {!setup && !manual && (
+        /* Für Tester und Nutzer anderer Banken: Depot ohne comdirect erfassen */
+        <>
+          <Text style={[styles.label, { fontWeight: '600', paddingHorizontal: 4, marginTop: 8 }]}>Andere Bank?</Text>
+          <View style={[styles.card, { gap: 10 }]}>
+            <Text style={styles.small}>
+              Kein comdirect-Depot? Erfasse deine Positionen einmal von Hand – ISIN und Stückzahl reichen, die Kurse holt
+              die App von Yahoo. Nur der automatische Abgleich mit der Bank entfällt.
+            </Text>
+            <Pressable onPress={onManual} style={({ pressed }) => [secondary, { opacity: pressed ? 0.6 : 1 }]}>
+              <Text style={secondaryText}>Depot von Hand erfassen</Text>
+            </Pressable>
+          </View>
         </>
       )}
 
@@ -468,8 +518,9 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
       <Text style={[styles.label, { fontWeight: '600', paddingHorizontal: 4, marginTop: 8 }]}>Daten sichern</Text>
       <View style={[styles.card, { gap: 10 }]}>
         <Text style={styles.small}>
-          comdirect liefert nur ein halbes Jahr Umsätze – die Sicherung bewahrt alles Gesammelte samt Einstellungen und
-          ETF-Listen, ohne Zugangsdaten.
+          {manual
+            ? 'Die Sicherung bewahrt deine erfassten Positionen samt Einstellungen und ETF-Listen – z. B. für einen Gerätewechsel.'
+            : 'comdirect liefert nur ein halbes Jahr Umsätze – die Sicherung bewahrt alles Gesammelte samt Einstellungen und ETF-Listen, ohne Zugangsdaten.'}
         </Text>
         <View style={[styles.row, { gap: 10 }]}>
           <Pressable onPress={backup} disabled={busy} style={({ pressed }) => [secondary, { opacity: busy ? 0.4 : pressed ? 0.6 : 1 }]}>
@@ -481,26 +532,31 @@ export function ConnectSheet({ visible, setup, connected, highlightSchutz, onSch
         </View>
       </View>
 
-      {/* Ältere Umsätze: die Schnittstelle liefert nur etwa ein halbes Jahr, der Export auf comdirect.de bis zu 540 Tage */}
-      <View style={[styles.row, { gap: 6, paddingHorizontal: 4, marginTop: 8 }]}>
-        <Text style={[styles.label, { fontWeight: '600' }]}>Umsätze importieren</Text>
-        <InfoDot
-          title="Umsätze importieren"
-          text={
-            'Ältere Käufe und Verkäufe findest du auf comdirect.de unter Depot → Depotumsätze, Ausschüttungen und Dividenden unter den Umsätzen des Verrechnungskontos.\n\nJeweils den Zeitraum so weit wie möglich zurückstellen, unten „Export als csv“ wählen und die Datei hier auswählen. Die App erkennt die Art der Datei selbst; Bekanntes wird nicht doppelt gezählt.'
-          }
-        />
-      </View>
-      <View style={[styles.card, { gap: 10 }]}>
-        <Text style={styles.small}>Holt ältere Umsätze aus dem CSV-Export von comdirect.de in die App.</Text>
-        <Pressable onPress={importCsv} disabled={busy} style={({ pressed }) => [secondary, { opacity: busy ? 0.4 : pressed ? 0.6 : 1 }]}>
-          <Text style={secondaryText}>CSV-Datei auswählen</Text>
-        </Pressable>
-      </View>
+      {/* Ältere Umsätze: die Schnittstelle liefert nur etwa ein halbes Jahr, der Export auf comdirect.de bis zu 540 Tage.
+          Im Hand-Depot gibt es keine comdirect-Exporte, der Abschnitt entfällt. */}
+      {!manual && (
+        <>
+          <View style={[styles.row, { gap: 6, paddingHorizontal: 4, marginTop: 8 }]}>
+            <Text style={[styles.label, { fontWeight: '600' }]}>Umsätze importieren</Text>
+            <InfoDot
+              title="Umsätze importieren"
+              text={
+                'Ältere Käufe und Verkäufe findest du auf comdirect.de unter Depot → Depotumsätze, Ausschüttungen und Dividenden unter den Umsätzen des Verrechnungskontos.\n\nJeweils den Zeitraum so weit wie möglich zurückstellen, unten „Export als csv“ wählen und die Datei hier auswählen. Die App erkennt die Art der Datei selbst; Bekanntes wird nicht doppelt gezählt.'
+              }
+            />
+          </View>
+          <View style={[styles.card, { gap: 10 }]}>
+            <Text style={styles.small}>Holt ältere Umsätze aus dem CSV-Export von comdirect.de in die App.</Text>
+            <Pressable onPress={importCsv} disabled={busy} style={({ pressed }) => [secondary, { opacity: busy ? 0.4 : pressed ? 0.6 : 1 }]}>
+              <Text style={secondaryText}>CSV-Datei auswählen</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
 
-      {setup && (
+      {(setup || manual) && (
         <Pressable onPress={disconnect} style={{ paddingVertical: 12, alignItems: 'center' }}>
-          <Text style={{ color: theme.negative, fontSize: font.body, fontWeight: '600' }}>Zugang löschen</Text>
+          <Text style={{ color: theme.negative, fontSize: font.body, fontWeight: '600' }}>{setup ? 'Zugang löschen' : 'Depot löschen'}</Text>
         </Pressable>
       )}
     </Sheet>

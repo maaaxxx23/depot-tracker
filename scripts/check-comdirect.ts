@@ -15,8 +15,9 @@ import { addCsvTransactions, decodeCsv, germanNumber, instrumentFromText, knownI
 import { buildTransactionsCsv, buildYearReportHtml } from '../src/data/report';
 import type { YearsOverview } from '../src/finance/years';
 import type { PortfolioData } from '../src/types';
+import { ManualPosition, manualPositionsOf, manualRaw } from '../src/data/manual';
 import { loadMovers, MAX_MOVERS, moversStale } from '../src/market/movers';
-import { BENCHMARK, BENCHMARKS, fetchChart, findSymbol, loadMarketData, loadQuotes, needsRefresh, quotesStale } from '../src/market/yahoo';
+import { BENCHMARK, BENCHMARKS, fetchChart, findSymbol, loadMarketData, loadQuotes, lookupIsin, needsRefresh, quotesStale } from '../src/market/yahoo';
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = '') {
@@ -906,6 +907,79 @@ async function main() {
     check('Überschneidung: ein ETF allein → kein Paar', analyzeOverlap([pos('W', 1)], { W: world }).pairs.length === 0);
     const cut = fund([holding('APPLE', 0.3)]);
     check('Überschneidung: unvollständige Liste wird erkannt', analyzeOverlap([pos('W', 0.5), pos('C', 0.5)], { W: world, C: cut }).pairs[0].coverageB < 0.9);
+  }
+
+  // --- Hand-Depot (ohne comdirect): Eingaben → RawPortfolio → Dashboard-Daten ---
+  {
+    const entries: ManualPosition[] = [
+      { isin: 'IE00B4L5Y983', name: 'Core MSCI World', kind: 'ETF', quantity: 10, buyValue: 3000, buyDate: '2024-06-03' },
+      { isin: 'US0378331005', name: 'Apple', kind: 'Aktie', quantity: 5, buyValue: null, buyDate: null },
+    ];
+    const raw = manualRaw(entries);
+    check('Hand-Depot: Kauf-Umsatz nur mit Datum und Summe', raw.transactions.length === 1 && raw.transactions[0].bookingDate === '2024-06-03');
+    check('Hand-Depot: Eingaben lassen sich zurücklesen', JSON.stringify(manualPositionsOf(raw)) === JSON.stringify(entries));
+
+    const market = {
+      series: {
+        IE00B4L5Y983: [{ date: '2024-01-01', price: 280 }, { date: '2024-06-03', price: 300 }, { date: '2026-12-01', price: 400 }],
+        US0378331005: [{ date: '2024-01-01', price: 150 }, { date: '2026-12-01', price: 200 }],
+      },
+      benchmark: [{ date: '2024-01-01', price: 90 }, { date: '2026-12-01', price: 100 }],
+      benchmarkKey: BENCHMARK.key,
+      quotes: {
+        IE00B4L5Y983: { date: '2026-12-11', time: '2026-12-11T16:00:00.000Z', price: 410 },
+        US0378331005: { date: '2026-12-11', time: '2026-12-11T17:00:00.000Z', price: 210 },
+      },
+      benchmarkQuote: { date: '2026-12-11', time: '2026-12-11T16:00:00.000Z', price: 101 },
+    };
+    const data = mapPortfolio(raw, [], '2026-12-10', '2026-12-10T10:00:00.000Z', market, 'manual');
+    check('Hand-Depot: Quelle heißt manual, Stand = neuester Kurs', data.source.kind === 'manual' && data.source.pricedAt === '2026-12-11T17:00:00.000Z' && data.asOf === '2026-12-11');
+    const dated = data.transactions.find((t) => t.isin === 'IE00B4L5Y983');
+    check('Hand-Depot: Kauf mit Datum zählt ab Kaufdatum', dated?.date === '2024-06-03' && dated.amount === 3000 && dated.type === 'buy');
+    const apple = data.transactions.find((t) => t.isin === 'US0378331005');
+    check('Hand-Depot: ohne Datum Eröffnungskauf zum Marktkurs', apple?.date === '2024-06-03' && Math.abs(apple.amount - 5 * 150) < 1e-9, String(apple?.amount));
+    const result = analyzePeriod(data, null);
+    check('Hand-Depot: Wert = Stück × Yahoo-Kurs', Math.abs(result.endValue - (10 * 410 + 5 * 210)) < 1e-9, result.endValue.toFixed(2));
+    check('Hand-Depot: Kaufsumme zählt als Einstand', data.costBasis?.IE00B4L5Y983 === 3000 && data.costBasis?.US0378331005 === undefined);
+    check('Hand-Depot: Vergleichsindex vorhanden', data.benchmark !== null && result.benchmark !== null);
+    check('Hand-Depot: Art des Papiers bleibt erhalten', data.instruments.find((i) => i.isin === 'IE00B4L5Y983')?.kind === 'ETF' && data.instruments.find((i) => i.isin === 'US0378331005')?.kind === 'Aktie');
+
+    // Sicherung: Herkunft bleibt, Hand-Stände werden nicht vermischt
+    const storedManual = { raw, fetchedAt: '2026-12-10T10:00:00.000Z', snapshots: [], origin: 'manual' as const };
+    const older = { raw: manualRaw([entries[0]]), fetchedAt: '2026-12-01T10:00:00.000Z', snapshots: [], origin: 'manual' as const };
+    check('Hand-Depot: Sicherung wird nicht vermischt, der neuere Stand gilt', mergeStored(storedManual, older) === storedManual && mergeStored(older, storedManual) === storedManual);
+    const roundtrip = parseBackup(serializeBackup(storedManual, '2026-12-12T09:00:00.000Z', NO_SETTINGS, NO_LISTS));
+    check('Hand-Depot: Herkunft übersteht die Sicherung', roundtrip.origin === 'manual' && parseBackup(serializeBackup(older, '2026-12-12T09:00:00.000Z')).raw.positions.length === 1);
+
+    // Yahoo ohne Referenzkurs: Kursreihe wird ungeprüft übernommen, mit Referenzkurs bleibt die Prüfung
+    const ts = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 1000;
+    const chart = (points: [string, number][]) => ({
+      chart: { result: [{ meta: { currency: 'EUR', gmtoffset: 0 }, timestamp: points.map(([d]) => ts(d)), indicators: { quote: [{ close: points.map(([, p]) => p) }] } }] },
+    });
+    const charts: Record<string, unknown> = {
+      'Y.DE': chart([['2026-11-02', 55], ['2026-12-01', 60]]),
+      [BENCHMARK.symbol]: chart([['2026-11-02', 90], ['2026-12-01', 100]]),
+    };
+    const search: Record<string, unknown[]> = {
+      MANUAL1: [{ symbol: 'Y.DE', longname: 'Mein Welt-ETF', quoteType: 'ETF' }],
+      KNOWN1: [{ symbol: 'Y.DE' }],
+      AKTIE1: [{ symbol: 'Y.DE', shortname: 'Zeta Corp', quoteType: 'EQUITY' }],
+      NONE1: [],
+    };
+    const yahoo = async (url: string) => {
+      const q = new URL(url);
+      if (q.pathname.includes('/search')) return new Response(JSON.stringify({ quotes: search[q.searchParams.get('q')!] ?? [] }));
+      const body = charts[decodeURIComponent(q.pathname.split('/').pop()!)];
+      return body ? new Response(JSON.stringify(body)) : new Response('', { status: 404 });
+    };
+    const unguarded = await loadMarketData(yahoo, { MANUAL1: NaN }, BENCHMARK, new Date('2026-12-10T10:00:00Z'));
+    check('Hand-Depot: Yahoo-Kurse auch ohne Referenzkurs', unguarded.series.MANUAL1?.length === 2);
+    const guarded = await loadMarketData(yahoo, { KNOWN1: 100 }, BENCHMARK, new Date('2026-12-10T10:00:00Z'));
+    check('Hand-Depot: mit Referenzkurs bleibt die Plausibilitätsprüfung', !guarded.series.KNOWN1);
+    const etf = await lookupIsin(yahoo, 'MANUAL1');
+    check('Hand-Depot: ISIN-Nachschlag liefert Name und Art', etf?.name === 'Mein Welt-ETF' && etf?.kind === 'ETF');
+    check('Hand-Depot: Aktie erkannt', (await lookupIsin(yahoo, 'AKTIE1'))?.kind === 'Aktie');
+    check('Hand-Depot: unbekannte ISIN → null', (await lookupIsin(yahoo, 'NONE1')) === null);
   }
 
   process.exit(failed ? 1 : 0);
