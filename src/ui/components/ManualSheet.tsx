@@ -44,8 +44,9 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  // Kalender zum Kaufdatum (zusätzlich zur Eingabe von Hand)
+  // Kalender zum Kaufdatum bzw. zum Sparplan-Start (zusätzlich zur Eingabe von Hand)
   const [showCalendar, setShowCalendar] = useState(false);
+  const [showSparCalendar, setShowSparCalendar] = useState(false);
   // Sparplan-Schätzung der Kaufsumme (Modellrechnung)
   const [showEstimator, setShowEstimator] = useState(false);
   const [sparSeit, setSparSeit] = useState('');
@@ -62,6 +63,7 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
     setDatum('');
     setEditing(null);
     setShowCalendar(false);
+    setShowSparCalendar(false);
     setShowEstimator(false);
     setSparSeit('');
     setEstimateInfo(null);
@@ -253,6 +255,66 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
     </View>
   );
 
+  /**
+   * Datumsfeld mit Kalender-Symbol im Feld statt als eigener Knopf daneben.
+   * Der aufgeklappte Kalender bleibt beim Blättern offen, zugeklappt wird über das Symbol.
+   */
+  const dateField = (opts: {
+    value: string;
+    placeholder: string;
+    onType: (v: string) => void;
+    open: boolean;
+    setOpen: (v: boolean) => void;
+    pickerValue: Date;
+    onPick: (picked: Date) => void;
+    accessibility: string;
+    /** Liegt das Feld auf einer Karte, hebt es sich über die Hintergrundfarbe ab */
+    onCard?: boolean;
+  }) => (
+    <>
+      <View style={[input, styles.row, { paddingHorizontal: 0, paddingVertical: 0 }, opts.onCard && { backgroundColor: theme.background }]}>
+        <TextInput
+          style={{ flex: 1, color: theme.text, fontSize: font.button, paddingHorizontal: 14, paddingVertical: 12 }}
+          value={opts.value}
+          onChangeText={opts.onType}
+          keyboardType="number-pad"
+          placeholder={opts.placeholder}
+          placeholderTextColor={theme.muted}
+          inputAccessoryViewID={ACCESSORY_DONE}
+        />
+        <Pressable
+          onPress={() => {
+            tapFeedback();
+            Keyboard.dismiss();
+            opts.setOpen(!opts.open);
+          }}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: opts.open }}
+          accessibilityLabel={opts.open ? 'Kalender schließen' : opts.accessibility}
+          style={({ pressed }) => ({ paddingHorizontal: 13, paddingVertical: 11, opacity: pressed ? 0.6 : 1 })}
+        >
+          <Ionicons name={opts.open ? 'calendar' : 'calendar-outline'} size={20} color={opts.open ? theme.accent : theme.muted} />
+        </Pressable>
+      </View>
+      {opts.open && (
+        <View style={{ backgroundColor: opts.onCard ? theme.background : theme.card, borderRadius: radius.button, paddingHorizontal: 6 }}>
+          <DateTimePicker
+            value={opts.pickerValue}
+            mode="date"
+            display="inline"
+            maximumDate={new Date()}
+            accentColor={theme.accent}
+            themeVariant={scheme}
+            onChange={(_, picked) => {
+              if (picked) opts.onPick(picked);
+            }}
+          />
+        </View>
+      )}
+    </>
+  );
+
   return (
     <Sheet
       visible={visible}
@@ -327,51 +389,19 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
       {field(
         'Kaufdatum (optional)',
         'Einfach Ziffern tippen – die Punkte setzt die App – oder über den Kalender wählen. Nur zusammen mit der Kaufsumme; dann reichen Chart und Rendite bis dahin zurück. Bei mehreren Käufen nimm den ersten.',
-        <>
-          <View style={[styles.row, { gap: 8 }]}>
-            <TextInput
-              style={[input, { flex: 1 }]}
-              value={datum}
-              onChangeText={(v) => setDatum(maskGermanDate(v))}
-              keyboardType="number-pad"
-              placeholder="TT.MM.JJJJ"
-              placeholderTextColor={theme.muted}
-              inputAccessoryViewID={ACCESSORY_DONE}
-            />
-            <Pressable
-              onPress={() => {
-                tapFeedback();
-                Keyboard.dismiss();
-                setShowCalendar(!showCalendar);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={showCalendar ? 'Kalender schließen' : 'Kaufdatum im Kalender wählen'}
-              style={({ pressed }) => [{ backgroundColor: theme.card, borderRadius: radius.button, paddingHorizontal: 13, justifyContent: 'center', opacity: pressed ? 0.6 : 1 }, showCalendar && { backgroundColor: theme.accent }]}
-            >
-              <Ionicons name="calendar-outline" size={20} color={showCalendar ? theme.onAccent : theme.accent} />
-            </Pressable>
-          </View>
-          {showCalendar && (
-            <View style={{ backgroundColor: theme.card, borderRadius: radius.button, paddingHorizontal: 6 }}>
-              <DateTimePicker
-                value={(() => {
-                  const iso = parseGermanDate(datum);
-                  return iso && iso <= localDate() ? new Date(`${iso}T12:00:00`) : new Date();
-                })()}
-                mode="date"
-                display="inline"
-                maximumDate={new Date()}
-                accentColor={theme.accent}
-                themeVariant={scheme}
-                // Offen lassen: Beim Stöbern durch Monat und Jahr soll nichts zuklappen,
-                // geschlossen wird über den Kalender-Knopf daneben
-                onChange={(_, picked) => {
-                  if (picked) setDatum(germanDay(localDate(picked)));
-                }}
-              />
-            </View>
-          )}
-        </>,
+        dateField({
+          value: datum,
+          placeholder: 'TT.MM.JJJJ',
+          onType: (v) => setDatum(maskGermanDate(v)),
+          open: showCalendar,
+          setOpen: setShowCalendar,
+          pickerValue: (() => {
+            const iso = parseGermanDate(datum);
+            return iso && iso <= localDate() ? new Date(`${iso}T12:00:00`) : new Date();
+          })(),
+          onPick: (picked) => setDatum(germanDay(localDate(picked))),
+          accessibility: 'Kaufdatum im Kalender wählen',
+        }),
       )}
 
       {/* Sparplan-Schätzung: füllt Kaufsumme und Kaufdatum rechnerisch vor */}
@@ -399,15 +429,24 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
               besser als gar kein Einstand. ISIN und Stückzahl müssen dafür oben stehen.
             </Text>
             <Text style={[styles.label, { fontWeight: '600' }]}>Sparplan seit</Text>
-            <TextInput
-              style={input}
-              value={sparSeit}
-              onChangeText={(v) => setSparSeit(maskGermanMonth(v))}
-              keyboardType="number-pad"
-              placeholder="MM.JJJJ"
-              placeholderTextColor={theme.muted}
-              inputAccessoryViewID={ACCESSORY_DONE}
-            />
+            {dateField({
+              value: sparSeit,
+              placeholder: 'MM.JJJJ',
+              onType: (v) => setSparSeit(maskGermanMonth(v)),
+              open: showSparCalendar,
+              setOpen: setShowSparCalendar,
+              pickerValue: (() => {
+                const month = parseGermanMonth(sparSeit);
+                return month && `${month}-15` <= localDate() ? new Date(`${month}-15T12:00:00`) : new Date();
+              })(),
+              // Nur der Monat zählt: Welcher Tag im Kalender angetippt wird, ist egal
+              onPick: (picked) => {
+                const iso = localDate(picked);
+                setSparSeit(`${iso.slice(5, 7)}.${iso.slice(0, 4)}`);
+              },
+              accessibility: 'Startmonat im Kalender wählen',
+              onCard: true,
+            })}
             <Pressable
               disabled={estimating || !isin.trim() || !stueck.trim() || !sparSeit.trim()}
               onPress={estimate}
