@@ -23,13 +23,33 @@ export interface FaqGroup {
   items: FaqItem[];
 }
 
-export const GUIDE: GuideSection[] = [
+/** Hand-Depot-Kapitel: nur sichtbar, solange kein comdirect-Zugang eingerichtet ist. */
+const MANUAL_SECTION: GuideSection = {
+  icon: 'create-outline',
+  title: 'Depot ohne comdirect',
+  body: [
+    'Du bist bei einer anderen Bank? Dann erfasst du dein Depot einmal von Hand: unten auf „comdirect verbinden“ tippen und dort „Depot von Hand erfassen“ wählen.',
+    'Je Position reichen die ISIN und die Stückzahl. Die ISIN steht in jeder Abrechnung und im Onlinebanking direkt neben der WKN – die WKN allein reicht nicht, weil die Kurssuche bei Yahoo nur ISINs kennt. Die Kurse holt die App beim Öffnen und alle 15 Minuten neu, der ↻-Pfeil oben erzwingt einen frischen Abruf.',
+    'Mit der Kaufsumme (Einstand inklusive Gebühren) zeigt die App zusätzlich „seit Kauf“, mit dem Kaufdatum (eintippen oder im Kalender wählen) reichen Chart und Rendite bis zum Kauf zurück. Beides ist freiwillig und lässt sich jederzeit nachtragen.',
+    'Kaufsumme vergessen? Wenn du per Sparplan einzahlst, kann die App sie schätzen: Du gibst an, seit wann – sie rechnet aus dem Kursverlauf zurück, welche gleichbleibende Monatsrate bis heute genau auf deine Stückzahl führt, und füllt Kaufsumme und Kaufdatum vor. Rechnerisch eine Näherung (echte Raten schwanken, Käufe liegen nicht immer am Monatsanfang), aber meist deutlich besser, als den Einstand ganz wegzulassen.',
+    'Nach einem Kauf oder Verkauf änderst du einfach die Stückzahl der Position – einen automatischen Abgleich mit der Bank gibt es hier nicht. Ausschüttungen und exakte Gebühren kennt die App in diesem Modus ebenfalls nicht; die Rendite rechnet deshalb nur mit Kursen und deinen Angaben.',
+    'Alles andere funktioniert wie mit comdirect: Chart, Vergleichsindex, „Was steckt drin“ mit deinen ETF-Listen, Ziel und Sicherung. Deine Eingaben bleiben auf dem iPhone; Yahoo sieht nur die ISINs, nie Stückzahlen oder Beträge.',
+  ],
+};
+
+/**
+ * Anleitung. Mit eingerichtetem comdirect-Zugang bleibt das Hand-Depot unerwähnt:
+ * Kapitel und Hinweis darauf erscheinen nur mit withManual.
+ */
+export const guide = (withManual: boolean): GuideSection[] => [
   {
     icon: 'sparkles-outline',
     title: 'Was die App macht',
     body: [
       'Depot Tracker zeigt dein Depot ruhig und auf einen Blick: wie viel es wert ist, wie gut dein Geld wirklich gearbeitet hat und ob du besser oder schlechter liegst als ein einfacher MSCI-World-ETF.',
-      'Am bequemsten mit einem comdirect-Depot (automatischer Abruf). Bei jeder anderen Bank erfasst du deine Positionen einmal von Hand – siehe „Depot ohne comdirect“.',
+      withManual
+        ? 'Am bequemsten mit einem comdirect-Depot (automatischer Abruf). Bei jeder anderen Bank erfasst du deine Positionen einmal von Hand – siehe „Depot ohne comdirect“.'
+        : 'Dafür ruft sie Positionen und Umsätze automatisch von deinem comdirect-Depot ab.',
       'Die App liest nur. Sie kann keine Aufträge erteilen und kein Geld bewegen.',
     ],
   },
@@ -45,18 +65,7 @@ export const GUIDE: GuideSection[] = [
       'Falls iOS beim Eintippen anbietet, das Passwort zu sichern: Das wäre Apples iCloud-Schlüsselbund und hat mit der App nichts zu tun. Du kannst dort ruhig „Nein“ wählen – die App speichert deine Daten trotzdem, in ihrem eigenen Schlüsselbund-Bereich auf diesem iPhone.',
     ],
   },
-  {
-    icon: 'create-outline',
-    title: 'Depot ohne comdirect',
-    body: [
-      'Du bist bei einer anderen Bank? Dann erfasst du dein Depot einmal von Hand: unten auf „comdirect verbinden“ tippen und dort „Depot von Hand erfassen“ wählen.',
-      'Je Position reichen die ISIN und die Stückzahl. Die ISIN steht in jeder Abrechnung und im Onlinebanking direkt neben der WKN – die WKN allein reicht nicht, weil die Kurssuche bei Yahoo nur ISINs kennt. Die Kurse holt die App beim Öffnen und alle 15 Minuten neu, der ↻-Pfeil oben erzwingt einen frischen Abruf.',
-      'Mit der Kaufsumme (Einstand inklusive Gebühren) zeigt die App zusätzlich „seit Kauf“, mit dem Kaufdatum (eintippen oder im Kalender wählen) reichen Chart und Rendite bis zum Kauf zurück. Beides ist freiwillig und lässt sich jederzeit nachtragen.',
-      'Kaufsumme vergessen? Wenn du per Sparplan einzahlst, kann die App sie schätzen: Du gibst an, seit wann – sie rechnet aus dem Kursverlauf zurück, welche gleichbleibende Monatsrate bis heute genau auf deine Stückzahl führt, und füllt Kaufsumme und Kaufdatum vor. Rechnerisch eine Näherung (echte Raten schwanken, Käufe liegen nicht immer am Monatsanfang), aber meist deutlich besser, als den Einstand ganz wegzulassen.',
-      'Nach einem Kauf oder Verkauf änderst du einfach die Stückzahl der Position – einen automatischen Abgleich mit der Bank gibt es hier nicht. Ausschüttungen und exakte Gebühren kennt die App in diesem Modus ebenfalls nicht; die Rendite rechnet deshalb nur mit Kursen und deinen Angaben.',
-      'Alles andere funktioniert wie mit comdirect: Chart, Vergleichsindex, „Was steckt drin“ mit deinen ETF-Listen, Ziel und Sicherung. Deine Eingaben bleiben auf dem iPhone; Yahoo sieht nur die ISINs, nie Stückzahlen oder Beträge.',
-    ],
-  },
+  ...(withManual ? [MANUAL_SECTION] : []),
   {
     icon: 'refresh-outline',
     title: 'Aktualisieren',

@@ -7,6 +7,8 @@ import { font, radius, useStyles } from '../styles';
 
 interface Props {
   visible: boolean;
+  /** Hand-Depot erwähnen; mit eingerichtetem comdirect-Zugang (erneute Tour) entfällt das */
+  withManual: boolean;
   /** Schließt das Blatt; es kommt danach nie wieder */
   onDone: () => void;
   /** Schließt das Blatt und startet die Spotlight-Tour über dem Demo-Depot */
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** Einmalige Willkommens-Tour beim ersten Start: Was die App ist, wie man verbindet, Sicherheit. */
-export function WelcomeSheet({ visible, onDone, onTour, onHelp }: Props) {
+export function WelcomeSheet({ visible, withManual, onDone, onTour, onHelp }: Props) {
   const { theme, styles } = useStyles();
 
   const card = (icon: ComponentProps<typeof Ionicons>['name'], title: string, text: string) => (
@@ -39,7 +41,9 @@ export function WelcomeSheet({ visible, onDone, onTour, onHelp }: Props) {
       {card(
         'link-outline',
         'Eigenes Depot verbinden',
-        'Mit comdirect: einmalig den API-Zugang im Onlinebanking freischalten, dann unten auf „comdirect verbinden“ tippen – die Schritt-für-Schritt-Anleitung steht unter „Anleitung & FAQ“. Bei einer anderen Bank: dort unter „Andere Bank?“ dein Depot einmal von Hand erfassen, die Kurse holt die App von Yahoo.',
+        withManual
+          ? 'Mit comdirect: einmalig den API-Zugang im Onlinebanking freischalten, dann unten auf „comdirect verbinden“ tippen – die Schritt-für-Schritt-Anleitung steht unter „Anleitung & FAQ“. Bei einer anderen Bank: dort unter „Andere Bank?“ dein Depot einmal von Hand erfassen, die Kurse holt die App von Yahoo.'
+          : 'Einmalig den API-Zugang im comdirect-Onlinebanking freischalten, dann unten auf „comdirect verbinden“ tippen – die Schritt-für-Schritt-Anleitung steht unter „Anleitung & FAQ“.',
       )}
       {card(
         'lock-closed-outline',

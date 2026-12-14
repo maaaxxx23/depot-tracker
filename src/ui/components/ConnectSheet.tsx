@@ -173,7 +173,12 @@ export function ConnectSheet({ visible, setup, connected, manual, manualCount, o
   const backup = async () => {
     setBusy(true);
     try {
-      if (!(await exportBackup())) Alert.alert('Noch nichts zu sichern', 'Rufe zuerst einmal deine Daten von comdirect ab oder erfasse dein Depot von Hand.');
+      if (!(await exportBackup()))
+        Alert.alert(
+          'Noch nichts zu sichern',
+          // Das Hand-Depot nur erwähnen, solange kein comdirect-Zugang eingerichtet ist
+          setup ? 'Rufe zuerst einmal deine Daten von comdirect ab (↻ oben).' : 'Rufe zuerst einmal deine Daten von comdirect ab oder erfasse dein Depot von Hand.',
+        );
     } catch (e) {
       Alert.alert('Sichern fehlgeschlagen', e instanceof Error ? e.message : String(e));
     } finally {

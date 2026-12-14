@@ -659,6 +659,7 @@ export function DashboardScreen() {
       )}
       <WelcomeSheet
         visible={sheet === 'welcome'}
+        withManual={!setup || manual}
         onDone={() => {
           welcomeSeen.set(true).catch(() => {});
           setSheet(null);
@@ -674,7 +675,7 @@ export function DashboardScreen() {
           setSheet('help');
         }}
       />
-      <HelpSheet visible={sheet === 'help'} onClose={() => setSheet(null)} onReplayWelcome={() => setSheet('welcome')} />
+      <HelpSheet visible={sheet === 'help'} withManual={!setup || manual} onClose={() => setSheet(null)} onReplayWelcome={() => setSheet('welcome')} />
       <CompositionSheet
         visible={sheet === 'composition'}
         onClose={() => setSheet(null)}

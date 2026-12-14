@@ -1,13 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { LayoutAnimation, Pressable, Text, View } from 'react-native';
-import { FAQ, GUIDE } from '../../help/content';
+import { FAQ, guide } from '../../help/content';
 import { Sheet } from '../Sheet';
 import { font, radius, useStyles } from '../styles';
 
 interface Props {
   visible: boolean;
   onClose: () => void;
+  /** Hand-Depot-Hilfe zeigen; mit eingerichtetem comdirect-Zugang bleibt sie unsichtbar */
+  withManual: boolean;
   /** Schließt die Hilfe und zeigt das Willkommens-Blatt samt Tour erneut */
   onReplayWelcome?: () => void;
 }
@@ -18,7 +20,7 @@ type Tab = 'guide' | 'faq';
  * Anleitung und häufige Fragen, als eigener Bereich. Überschriften und Fragen heben sich
  * durch Goldgelb, Größe und Gewicht deutlich vom Fließtext ab; der Text selbst ist ruhiger.
  */
-export function HelpSheet({ visible, onClose, onReplayWelcome }: Props) {
+export function HelpSheet({ visible, onClose, withManual, onReplayWelcome }: Props) {
   const { theme, styles } = useStyles();
   const [tab, setTab] = useState<Tab>('guide');
   const [open, setOpen] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export function HelpSheet({ visible, onClose, onReplayWelcome }: Props) {
       </View>
 
       {tab === 'guide'
-        ? GUIDE.map((section, index) => (
+        ? guide(withManual).map((section, index) => (
             <View key={section.title} style={[styles.card, { gap: 0, padding: 0, overflow: 'hidden' }]}>
               {/* Kopf des Kapitels: Symbol auf Goldgelb, Nummer, Titel */}
               <View style={[styles.row, { gap: 12, padding: 16, paddingBottom: 14, backgroundColor: theme.helpSoft }]}>
