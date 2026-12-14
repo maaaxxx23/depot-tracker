@@ -309,8 +309,6 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
           editable={!editing}
           autoCapitalize="characters"
           autoCorrect={false}
-          placeholder="IE00…"
-          placeholderTextColor={theme.muted}
           returnKeyType="next"
           submitBehavior="submit"
           onSubmitEditing={() => stueckRef.current?.focus()}
@@ -336,7 +334,7 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
               value={datum}
               onChangeText={(v) => setDatum(maskGermanDate(v))}
               keyboardType="number-pad"
-              placeholder="24.06.2021"
+              placeholder="TT.MM.JJJJ"
               placeholderTextColor={theme.muted}
               inputAccessoryViewID={ACCESSORY_DONE}
             />
@@ -387,9 +385,10 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
           accessibilityState={{ expanded: showEstimator }}
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
-          <View style={[styles.row, { justifyContent: 'space-between' }]}>
-            <Text style={[styles.label, { fontWeight: '600' }]}>Kaufsumme unbekannt? Aus dem Sparplan schätzen</Text>
-            <Ionicons name={showEstimator ? 'chevron-up' : 'chevron-down'} size={16} color={theme.muted} />
+          <View style={[styles.row, { gap: 10 }]}>
+            {/* flex: 1 statt space-between: So bleibt der Pfeil auch bei zweizeiligem Titel mittig daneben */}
+            <Text style={[styles.label, { fontWeight: '600', flex: 1 }]}>Kaufsumme unbekannt? Aus dem Sparplan schätzen</Text>
+            <Ionicons name={showEstimator ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} />
           </View>
         </Pressable>
         {showEstimator && (
@@ -399,12 +398,13 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
               zurück, welche gleichbleibende Monatsrate bis heute genau auf deine Stückzahl führt – eine Näherung, aber
               besser als gar kein Einstand. ISIN und Stückzahl müssen dafür oben stehen.
             </Text>
+            <Text style={[styles.label, { fontWeight: '600' }]}>Sparplan seit</Text>
             <TextInput
               style={input}
               value={sparSeit}
               onChangeText={(v) => setSparSeit(maskGermanMonth(v))}
               keyboardType="number-pad"
-              placeholder="Sparplan seit, z. B. 06.2021"
+              placeholder="MM.JJJJ"
               placeholderTextColor={theme.muted}
               inputAccessoryViewID={ACCESSORY_DONE}
             />
@@ -422,7 +422,7 @@ export function ManualSheet({ visible, positions, onClose, onSave }: Props) {
       {field(
         'Name (optional)',
         'Leer lassen: Die App übernimmt den Namen von Yahoo',
-        <TextInput ref={nameRef} style={input} value={name} onChangeText={setName} autoCorrect={false} placeholder="z. B. MSCI World" placeholderTextColor={theme.muted} returnKeyType="done" />,
+        <TextInput ref={nameRef} style={input} value={name} onChangeText={setName} autoCorrect={false} returnKeyType="done" />,
       )}
 
       {Platform.OS === 'ios' && (
