@@ -189,6 +189,23 @@ async function main() {
     const costed = mapPortfolio(withCost, [], '2026-11-04', '2026-11-04T10:00:00.000Z');
     check('Einstandswert übernommen', costed.costBasis?.[share.isin] === 1010 && costed.costBasis?.[world.isin] === undefined);
     check('Eröffnungskauf zum Einstandswert inkl. Gebühren', costed.transactions.find((t) => t.isin === share.isin)?.amount === 1010);
+
+    // Dieselbe ISIN in zwei Depots bzw. Verwahrarten: Teilbestände zusammenfassen statt sie
+    // gegeneinander zu verrechnen (sonst Phantom-Verkäufe, falsche Stückzahl, Vorabpauschale zu hoch)
+    const split: RawPortfolio = {
+      positions: [
+        { quantity: { value: '20' }, currentPrice: { price: { value: '110.00' } }, currentValue: { value: '2200.00' }, instrument: world },
+        { quantity: { value: '10' }, currentPrice: { price: { value: '110.00' } }, currentValue: { value: '1100.00' }, instrument: world },
+      ],
+      transactions: raw.transactions,
+    };
+    const merged = mapPortfolio(split, [], '2026-11-04', '2026-11-04T10:00:00.000Z');
+    const worldTx = merged.transactions.filter((t) => t.isin === world.isin);
+    check('Geteilte Position: keine erfundenen Umsätze', worldTx.length === 2 && worldTx.every((t) => t.type === 'buy'));
+    check('Geteilte Position: Wert = Summe beider Teile', Math.abs(analyzePeriod(merged, null).endValue - 3300) < 1e-6, analyzePeriod(merged, null).endValue.toFixed(2));
+    const splitNoHistory: RawPortfolio = { positions: split.positions, transactions: [] };
+    const opens = mapPortfolio(splitNoHistory, [], '2026-11-04', '2026-11-04T10:00:00.000Z').transactions.filter((t) => t.isin === world.isin);
+    check('Geteilte Position ohne Historie: genau ein Eröffnungskauf', opens.length === 1 && Math.abs(opens[0].quantity - 30) < 1e-9);
   }
 
   // --- Umsätze über Abrufe hinweg zusammenführen ---

@@ -275,26 +275,46 @@ export function mapPortfolio(
   // Frühere Abrufe
   for (const s of snapshots) for (const [isin, price] of Object.entries(s.prices)) addPrice(isin, s.date, price);
 
-  // Aktueller Bestand und Abgleich
+  // Aktueller Bestand und Abgleich. Dieselbe ISIN kann mehrfach vorkommen (mehrere Depots,
+  // getrennte Verwahrarten): erst zusammenfassen, sonst läuft der Abgleich je Teilbestand
+  // gegen ALLE Umsätze der ISIN und erfindet Verkäufe und Eröffnungskäufe – Stückzahl,
+  // Depotwert und Vorabpauschale wären falsch, obwohl jede Teilposition für sich stimmt.
   const firstDate = transactions[0]?.date ?? asOf;
   const costBasis: Record<string, number> = {};
+  const holdings = new Map<string, { held: number; value: number; price: number; cost: number; costKnown: boolean; purchasePrice: number }>();
   for (const p of raw.positions) {
     const isin = addInstrument(p.instrument, p.wkn);
+    if (!isin) continue;
+    const entry = holdings.get(isin) ?? { held: 0, value: 0, price: NaN, cost: 0, costKnown: false, purchasePrice: NaN };
     const held = num(p.quantity);
-    const current = num(p.currentPrice?.price) || num(p.currentValue) / held;
-    addPrice(isin, asOf, current);
+    if (isFinite(held)) entry.held += held;
+    const value = num(p.currentValue);
+    if (isFinite(value)) entry.value += value;
+    const price = num(p.currentPrice?.price);
+    if (isFinite(price) && price > 0) entry.price = price;
     const cost = num(p.purchaseValue);
-    if (isin && isFinite(cost)) costBasis[isin] = (costBasis[isin] ?? 0) + cost;
+    if (isFinite(cost)) {
+      entry.cost += cost;
+      entry.costKnown = true;
+    }
+    const purchase = num(p.purchasePrice);
+    if (isFinite(purchase) && purchase > 0) entry.purchasePrice = purchase;
+    holdings.set(isin, entry);
+  }
+  for (const [isin, h] of holdings) {
+    const current = isFinite(h.price) && h.price > 0 ? h.price : h.value / h.held;
+    addPrice(isin, asOf, current);
+    if (h.costKnown) costBasis[isin] = h.cost;
 
     const fromTx = transactions
       .filter((t) => t.isin === isin)
       .reduce((q, t) => q + (t.type === 'buy' ? t.quantity : -t.quantity), 0);
-    const missing = held - fromTx;
+    const missing = h.held - fromTx;
     if (missing > 1e-6) {
       const history = market?.series[isin];
       const marketPrice = history?.length && history[0].date <= firstDate ? pointAt(history, firstDate) : null;
       // Sonst durchschnittlicher Einstand je Stück; der Anschaffungswert enthält auch die Kaufgebühren
-      const price = marketPrice ?? (cost > 0 && held > 0 ? cost / held : num(p.purchasePrice) || current);
+      const price = marketPrice ?? (h.cost > 0 && h.held > 0 ? h.cost / h.held : h.purchasePrice || current);
       transactions.unshift({ date: firstDate, isin, type: 'buy', quantity: missing, amount: missing * price, fees: 0 });
       if (!points.get(isin)?.has(firstDate)) addPrice(isin, firstDate, price);
     } else if (missing < -1e-6) {
