@@ -6,7 +6,7 @@ import type { PauschaleEstimate } from '../../finance/vorabpauschale';
 import { yearContributions, YearsOverview } from '../../finance/years';
 import type { PortfolioData } from '../../types';
 import { positionColor } from './PositionList';
-import { eur, pct, signedEur } from '../format';
+import { eur, pct, price, signedEur } from '../format';
 import { tapFeedback } from '../haptics';
 import { PrivateText } from '../privacy';
 import { Sheet } from '../Sheet';
@@ -105,7 +105,17 @@ export function YearSheet({ visible, onClose, overview, data, positions, benchma
           ...(y.dividends > 0 ? [{ label: 'Ausschüttungen', value: eur(y.dividends), private: true }] : []),
           // Vorschau, damit das Verrechnungskonto im Januar gedeckt ist
           ...(vorab && vorab.year === y.year && vorab.tax >= 0.5
-            ? [{ label: `Vorabpauschale (Abbuchung Januar ${y.year + 1})`, hint: 'Schätzung: Steuer auf thesaurierte Erträge, ohne Kirchensteuer und Freibetrag', value: `≈ ${eur(vorab.tax)}`, private: true }]
+            ? [
+                { label: `Vorabpauschale (Abbuchung Januar ${y.year + 1})`, hint: 'Schätzung: Steuer auf thesaurierte Erträge, ohne Kirchensteuer und Freibetrag', value: `≈ ${eur(vorab.tax)}`, private: true },
+                // Je Fonds die Pauschale selbst (Bemessungsgrundlage) in Cent: so steht sie
+                // auch im Vorabpauschale-Brief der Bank und lässt sich Zeile für Zeile vergleichen
+                ...vorab.items.map((item) => ({
+                  label: data.instruments.find((i) => i.isin === item.isin)?.shortName ?? item.isin,
+                  hint: `Vorabpauschale laut Schätzung, darauf ≈ ${eur(item.tax)} Steuer`,
+                  value: price(item.pauschale),
+                  private: true,
+                })),
+              ]
             : []),
           { label: y.running ? 'Wert heute' : 'Wert am Jahresende', value: eur(y.endValue), private: true },
         ];

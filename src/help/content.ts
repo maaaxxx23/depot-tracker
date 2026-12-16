@@ -165,7 +165,7 @@ export const guide = (withManual: boolean): GuideSection[] => [
       'Darunter steht jedes Kalenderjahr einzeln: Rendite, Vergleich mit dem MSCI World, Gewinn, Käufe, Verkäufe, Ausschüttungen und der Wert am Jahresende. Das laufende Jahr ist mit „bisher“ gekennzeichnet.',
       'Hast du aus einer Position schon verkauft, steht der realisierte Gewinn auch in ihren Details.',
       'Unten im Blatt kannst du die Jahresübersicht als PDF-Bericht teilen oder alle gesammelten Umsätze als CSV exportieren – über das Teilen-Menü z. B. in Dateien sichern oder verschicken.',
-      'Beim laufenden Jahr steht außerdem eine Vorschau auf die Vorabpauschale: die Steuer, die comdirect Anfang Januar für thesaurierende ETFs abbucht. Im Dezember und Januar erinnert auch ein Hinweis auf der Startseite daran, damit das Verrechnungskonto gedeckt ist.',
+      'Beim laufenden Jahr steht außerdem eine Vorschau auf die Vorabpauschale: die Steuer, die comdirect Anfang Januar für thesaurierende ETFs abbucht, darunter je Fonds die Pauschale selbst. Im Dezember und Januar erinnert auch ein Hinweis auf der Startseite daran, damit das Verrechnungskonto gedeckt ist.',
     ],
   },
   {
@@ -375,6 +375,7 @@ export const FAQ: FaqGroup[] = [
         question: 'Warum weicht die Januar-Abbuchung von der Vorschau ab?',
         answer: [
           'Die Vorschau ist eine Schätzung. Reicht dein Freistellungsauftrag bei comdirect noch, bucht die Bank gar nichts ab. Kirchensteuer kommt gegebenenfalls dazu. Außerdem rechnet die App mit Wochenkursen statt der exakten Rücknahmepreise, mit Netto- statt Brutto-Ausschüttungen, und solange das Jahr läuft, mit dem heutigen Kurs statt des Jahresendkurses.',
+          'Wichtig beim Vergleich mit dem Brief deiner Bank: Dort steht die Vorabpauschale selbst – der steuerliche Ertrag, nicht die Steuer. Die Steuer darauf ist nur rund ein Fünftel davon (nach 30 % Teilfreistellung und 26,375 % Abgeltungsteuer). Vergleiche die Brief-Beträge mit der Aufschlüsselung je Fonds in der Jahresübersicht.',
           'Die tatsächlich bezahlte Vorabpauschale siehst du nach dem Import der Januar-Kontoumsätze in den Details der Position. Sie ist keine zusätzliche Steuer: Beim Verkauf wird sie angerechnet.',
         ],
       },

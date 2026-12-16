@@ -132,9 +132,12 @@ export function buildInsights(data: PortfolioData, positions: PositionResult[], 
         id: 'vorabpauschale',
         tone: 'info',
         parts: [
-          `Vorabpauschale für ${year}: ${data.source.kind === 'manual' ? 'deine Bank' : 'comdirect'} bucht Anfang Januar ${year + 1} voraussichtlich`,
+          // Auch die Pauschale selbst nennen: Der Brief der Bank nennt nur sie, nicht die Steuer
+          `Vorabpauschale für ${year}: zusammen`,
+          { amount: vorab.total },
+          `– darauf bucht ${data.source.kind === 'manual' ? 'deine Bank' : 'comdirect'} Anfang Januar ${year + 1} voraussichtlich`,
           { amount: vorab.tax },
-          'Steuer ab.',
+          'Steuer ab. Details in der Jahresübersicht.',
         ],
       });
     }
