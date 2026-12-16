@@ -376,6 +376,7 @@ export const FAQ: FaqGroup[] = [
         answer: [
           'Die Vorschau ist eine Schätzung. Reicht dein Freistellungsauftrag bei comdirect noch, bucht die Bank gar nichts ab. Kirchensteuer kommt gegebenenfalls dazu. Außerdem rechnet die App mit Wochenkursen statt der exakten Rücknahmepreise, mit Netto- statt Brutto-Ausschüttungen, und solange das Jahr läuft, mit dem heutigen Kurs statt des Jahresendkurses.',
           'Wichtig beim Vergleich mit dem Brief deiner Bank: Dort steht die Vorabpauschale selbst – der steuerliche Ertrag, nicht die Steuer. Die Steuer darauf ist nur rund ein Fünftel davon (nach 30 % Teilfreistellung und 26,375 % Abgeltungsteuer). Vergleiche die Brief-Beträge mit der Aufschlüsselung je Fonds in der Jahresübersicht.',
+          'Schätzt die App deutlich höher als der Brief, fehlen ihr meist Kaufdaten aus dem laufenden Jahr: Anteile ohne bekanntes Kaufdatum zählen voll statt anteilig (Zwölftelung). Einmal über comdirect aktualisieren oder die Depotumsätze-CSV importieren – dann rechnet sie mit den echten Kaufmonaten.',
           'Die tatsächlich bezahlte Vorabpauschale siehst du nach dem Import der Januar-Kontoumsätze in den Details der Position. Sie ist keine zusätzliche Steuer: Beim Verkauf wird sie angerechnet.',
         ],
       },
