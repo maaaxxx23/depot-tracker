@@ -383,8 +383,14 @@ check(
   check('Vorab: Ausschüttungen decken die Pauschale', estimateVorabpauschale(vorabData({ transactions: [...done.transactions, div(224)] }), 2026)!.total, 0);
   check('Vorab: Ausschüttungen mindern die Pauschale', estimateVorabpauschale(vorabData({ transactions: [...done.transactions, div(112)] }), 2026)!.total, 112, 1e-9);
   const midYear = vorabData({ transactions: [...done.transactions, { date: '2026-07-15', isin: 'ETF', type: 'buy', quantity: 50, amount: 5500, fees: 0 }] });
-  // Kauf im Juli: 6 volle Monate davor → die Hälfte von 2,24 € × 50
+  // Kauf im Juli zu 110 €: 6 volle Monate davor → die Hälfte von 2,24 € × 50 (Zuwachs seit Kauf 10 € deckelt nicht)
   check('Vorab: Zwölftelung im Kaufjahr', estimateVorabpauschale(midYear, 2026)!.total, 224 + 56, 1e-9);
+  // Kauf im Juli zu 130 €, Jahresende 120 €: seit Kauf im Minus → diese Anteile bekommen 0
+  const lossSinceBuy = vorabData({ transactions: [...done.transactions, { date: '2026-07-15', isin: 'ETF', type: 'buy', quantity: 50, amount: 6500, fees: 0 }] });
+  check('Vorab: Kauf über Jahresendkurs → 0 für diese Anteile', estimateVorabpauschale(lossSinceBuy, 2026)!.total, 224, 1e-9);
+  // Kauf im Juli zu 119 €: Zuwachs seit Kauf 1 € deckelt den gezwölftelten Basisertrag (1,12 €)
+  const smallGain = vorabData({ transactions: [...done.transactions, { date: '2026-07-15', isin: 'ETF', type: 'buy', quantity: 50, amount: 5950, fees: 0 }] });
+  check('Vorab: Deckel seit Kauf im Kaufjahr', estimateVorabpauschale(smallGain, 2026)!.total, 224 + 50, 1e-9);
   const sold = vorabData({ transactions: [...done.transactions, { date: '2026-05-10', isin: 'ETF', type: 'sell', quantity: 60, amount: 6600, fees: 0 }] });
   check('Vorab: verkaufte Anteile zählen nicht', estimateVorabpauschale(sold, 2026)!.total, 2.24 * 40, 1e-9);
   check('Vorab: unbekanntes Jahr → keine Vorschau', estimateVorabpauschale(done, 2030) === null ? 1 : 0, 1);
@@ -399,7 +405,9 @@ check(
   check('Vorab: kein Hinweis im November', hasVorab(runningYear), 0);
   check('Vorab: Hinweis im Dezember', hasVorab({ ...runningYear, asOf: '2026-12-15' }), 1);
   const january = vorabData({ asOf: '2027-01-10' });
-  check('Vorab: Hinweis im Januar fürs Vorjahr', buildInsights(january, analyzePositions(january)).some((i) => i.id === 'vorabpauschale' && String(i.parts[0]).includes('2026') && String(i.parts[0]).includes('2027')) ? 1 : 0, 1);
+  // Jahr und Abbuchungsjahr können in verschiedenen Textteilen stehen → alle Textteile zusammen prüfen
+  const vorabText = (i: { parts: unknown[] }) => i.parts.filter((p) => typeof p === 'string').join(' ');
+  check('Vorab: Hinweis im Januar fürs Vorjahr', buildInsights(january, analyzePositions(january)).some((i) => i.id === 'vorabpauschale' && vorabText(i).includes('2026') && vorabText(i).includes('2027')) ? 1 : 0, 1);
   check('Vorab: kein Hinweis ohne Kursanstieg', hasVorab({ ...done, asOf: '2026-12-15', prices: { ...done.prices, ETF: [{ date: '2024-01-05', price: 80 }, { date: '2025-12-31', price: 100 }, { date: '2026-11-06', price: 100 }] } }), 0);
 }
 

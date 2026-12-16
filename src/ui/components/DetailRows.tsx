@@ -29,7 +29,9 @@ export function DetailRows({ rows }: { rows: DetailRow[] }) {
       {rows.map((r, i) => {
         const valueStyle = [styles.text, styles.number, { fontWeight: (r.bold ? '700' : '600') as '600' | '700', color: r.color ?? theme.text }];
         return (
-          <View key={r.label} style={[styles.row, { justifyContent: 'space-between', paddingVertical: 12, gap: 12 }, i > 0 && styles.divider]}>
+          // Index im Key: Derselbe Name darf mehrfach vorkommen (z. B. ein Fonds als
+          // Gewinn-Beitrag UND in der Vorabpauschale-Aufschlüsselung derselben Karte)
+          <View key={`${i}-${r.label}`} style={[styles.row, { justifyContent: 'space-between', paddingVertical: 12, gap: 12 }, i > 0 && styles.divider]}>
             <View style={{ flex: 1, flexShrink: 1, gap: 2 }}>
               <Text style={[styles.text, { color: r.labelColor ?? theme.muted }, r.labelColor ? { fontWeight: '600' } : null]}>{r.label}</Text>
               {r.hint ? <Text style={styles.small}>{r.hint}</Text> : null}

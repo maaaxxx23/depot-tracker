@@ -41,16 +41,16 @@ export interface PauschaleEstimate {
 /** Käufe vor Verkäufen desselben Tages, wie in years.ts. */
 const ORDER = { buy: 0, dividend: 1, sell: 2 } as const;
 
-/** Bestand am Jahresende als FIFO-Posten mit Kaufdatum (für die Zwölftelung im Kaufjahr). */
-function lotsAt(txs: Transaction[], isin: string, end: string): { quantity: number; date: string }[] {
-  const lots: { quantity: number; date: string }[] = [];
+/** Bestand am Jahresende als FIFO-Posten mit Kaufdatum und -kurs (für Zwölftelung und Deckel im Kaufjahr). */
+function lotsAt(txs: Transaction[], isin: string, end: string): { quantity: number; date: string; price: number }[] {
+  const lots: { quantity: number; date: string; price: number }[] = [];
   const own = txs
     .filter((t) => t.isin === isin && t.date <= end && t.type !== 'dividend')
     .sort((a, b) => a.date.localeCompare(b.date) || ORDER[a.type] - ORDER[b.type]);
   for (const tx of own) {
     if (!(tx.quantity > 0)) continue;
     if (tx.type === 'buy') {
-      lots.push({ quantity: tx.quantity, date: tx.date });
+      lots.push({ quantity: tx.quantity, date: tx.date, price: tx.amount / tx.quantity });
       continue;
     }
     let left = tx.quantity;
@@ -93,11 +93,14 @@ export function estimateVorabpauschale(data: PortfolioData, year: number): Pausc
           .filter((t) => t.isin === instrument.isin && t.type === 'dividend' && t.date.startsWith(`${year}-`) && t.date <= end)
           .reduce((s, t) => s + t.amount, 0);
         const divPerShare = dividends / shares;
-        // Basisertrag je Anteil, gedeckelt auf den Wertzuwachs des Jahres (inkl. Ausschüttungen)
-        const basisPerShare = Math.max(0, Math.min(0.7 * zins * startPrice, endPrice - startPrice + divPerShare));
-        const perShare = Math.max(0, basisPerShare - divPerShare);
-        if (perShare <= 0) continue;
-        const pauschale = perShare * lots.reduce((s, lot) => s + lot.quantity * monthFactor(lot.date, year), 0);
+        // Je Kauf-Los: gezwölftelter Basisertrag, gedeckelt auf den Wertzuwachs (inkl. Ausschüttungen).
+        // Bei im Jahr gekauften Anteilen zählt der Zuwachs seit der Anschaffung, nicht seit Jahresanfang –
+        // so rechnen auch die Banken (BMF). Anteile, die seit dem Kauf im Minus sind, bekommen 0.
+        const pauschale = lots.reduce((s, lot) => {
+          const reference = lot.date >= `${year}-01-01` ? lot.price : startPrice;
+          const base = Math.max(0, Math.min(0.7 * zins * startPrice * monthFactor(lot.date, year), endPrice - reference + divPerShare));
+          return s + Math.max(0, base - divPerShare) * lot.quantity;
+        }, 0);
         if (pauschale <= 0) continue;
         items.push({ isin: instrument.isin, pauschale, tax: pauschale * (1 - TEILFREISTELLUNG) * ABGELTUNGSTEUER });
       } catch {

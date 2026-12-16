@@ -367,7 +367,7 @@ export const FAQ: FaqGroup[] = [
         question: 'Was ist die Vorabpauschale und wie schätzt die App sie?',
         answer: [
           'Thesaurierende ETFs schütten nichts aus, trotzdem besteuert Deutschland jedes Jahr einen kleinen fiktiven Ertrag: die Vorabpauschale. comdirect bucht die Steuer darauf Anfang Januar vom Verrechnungskonto ab.',
-          'Die App rechnet die amtliche Formel nach: 70 % des Basiszinses mal Wert deiner Anteile am Jahresanfang, höchstens aber der tatsächliche Wertzuwachs des Jahres, abzüglich Ausschüttungen. Bei im Jahr gekauften Anteilen zählt jeder volle Monat vor dem Kauf ein Zwölftel weniger. Auf das Ergebnis rechnet sie 30 % Teilfreistellung (Aktien-ETF) und 26,375 % Steuer.',
+          'Die App rechnet die amtliche Formel nach: 70 % des Basiszinses mal Wert deiner Anteile am Jahresanfang, höchstens aber der tatsächliche Wertzuwachs, abzüglich Ausschüttungen. Bei im Jahr gekauften Anteilen zählt jeder volle Monat vor dem Kauf ein Zwölftel weniger, und als Wertzuwachs gilt der seit dem Kauf – Anteile, die seit dem Kauf im Minus sind, bekommen nichts und fehlen deshalb auch im Brief der Bank. Auf das Ergebnis rechnet sie 30 % Teilfreistellung (Aktien-ETF) und 26,375 % Steuer.',
           'Den Basiszins legt das Bundesfinanzministerium jedes Jahr fest (2026: 3,20 %, 2025: 2,53 %, 2024: 2,29 %). Für künftige Jahre kennt die App ihn noch nicht und zeigt dann keine Vorschau.',
         ],
       },
