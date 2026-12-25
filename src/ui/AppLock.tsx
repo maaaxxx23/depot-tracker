@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as LocalAuthentication from 'expo-local-authentication';
+import * as ScreenCapture from 'expo-screen-capture';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Image, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Easing, Image, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { appLockPreference, autoLockPreference } from '../data/store';
 import { font, radius, useStyles } from './styles';
 
@@ -106,6 +107,16 @@ export function AppLock({ children }: { children: React.ReactNode }) {
     });
   }, [coverProgress]);
   const lastTouch = useRef(Date.now());
+
+  // Nativer Schutz fürs App-Wechsler-Bild: iOS legt den Blur selbst, sobald die App den Fokus
+  // verliert – auch wenn der JS-Thread gerade beschäftigt ist (z. B. direkt nach dem Start) und
+  // der Vorhang deshalb zu spät käme. Der Vorhang bleibt für Sperr-Oberfläche und Optik.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    ScreenCapture.enableAppSwitcherProtectionAsync(1).catch(() => {
+      // Ältere Laufzeit ohne das Modul: dann bleibt es beim Vorhang
+    });
+  }, []);
 
   const unlock = useCallback(async () => {
     if (authenticating.current) return;
