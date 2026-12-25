@@ -63,8 +63,9 @@ export function ShieldOverlay() {
 const AUTO_LOCK_CHECK_MS = 10000;
 
 /**
- * Vorhang und Sperre in einem: Verlässt die App den Vordergrund, laufen zwei Hälften wie
- * ein Theatervorhang zusammen (schnell, bevor iOS die Vorschau aufnimmt). Ist die Sperre
+ * Vorhang und Sperre in einem: Verlässt die App den Vordergrund, schließen sich zwei Hälften
+ * sofort (ohne Animation, damit iOS keine Vorschau mit Zahlen aufnimmt); beim Öffnen laufen
+ * sie wie ein Theatervorhang auseinander. Ist die Sperre
  * aktiv, bleibt der Vorhang beim Zurückkommen geschlossen und trägt Sperrtext samt
  * Entsperren-Knopf – erst nach Face ID (oder Geräte-Code) öffnet er sich und gibt die
  * weiterlaufende App frei. So überlebt z. B. eine comdirect-Anmeldung den Wechsel in die
@@ -86,6 +87,15 @@ export function AppLock({ children }: { children: React.ReactNode }) {
   const closeCover = useCallback(
     (duration = 140) => {
       setCoverMounted(true);
+      if (duration <= 0) {
+        // Sofort zu, ohne Animation: Beim Sprung in den App-Wechsler muss der Vorhang stehen,
+        // bevor iOS das Vorschaubild aufnimmt. Eine gestartete Animation kann zu spät kommen,
+        // wenn der JS-Thread gerade zu tun hat (z. B. Tipp-Animation + Kurs-Nachladen) – dann
+        // verbindet sich der frisch eingehängte Vorhang erst nach ihrem Ende und bleibt offen.
+        coverProgress.stopAnimation();
+        coverProgress.setValue(1);
+        return;
+      }
       Animated.timing(coverProgress, { toValue: 1, duration, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     },
     [coverProgress],
@@ -135,7 +145,8 @@ export function AppLock({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', (state) => {
       setAway(state !== 'active');
       if (state !== 'active') {
-        closeCover();
+        // Ohne Animation: siehe closeCover – im App-Wechsler darf der Kontostand nie zu sehen sein
+        closeCover(0);
       }
       if (state === 'background') {
         appLockPreference
